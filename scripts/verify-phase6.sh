@@ -11,9 +11,17 @@ docker compose --profile monitoring up -d --wait
 
 echo "==> 2. Checking Prometheus readiness, targets, and alert rules"
 curl -fsS http://127.0.0.1:9090/-/ready >/dev/null
-TARGETS=$(curl -fsS http://127.0.0.1:9090/api/v1/targets)
-echo "${TARGETS}" | grep -q '"job":"opsnexus-backend"'
-echo "${TARGETS}" | grep -q '"health":"up"'
+UP="no"
+for _ in $(seq 1 15); do
+  TARGETS=$(curl -fsS http://127.0.0.1:9090/api/v1/targets)
+  if echo "${TARGETS}" | grep -q '"job":"opsnexus-backend"' && echo "${TARGETS}" | grep -q '"health":"up"'; then
+    UP="yes"
+    break
+  fi
+  echo "    waiting for first Prometheus scrape of opsnexus-backend..."
+  sleep 3
+done
+test "${UP}" = "yes"
 
 RULES=$(curl -fsS http://127.0.0.1:9090/api/v1/rules)
 for rule in OpsNexusBackendDown OpsNexusHighErrorRate OpsNexusCriticalIncidentOpen OpsNexusPendingRollbackApproval; do
