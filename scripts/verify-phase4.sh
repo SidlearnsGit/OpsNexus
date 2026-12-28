@@ -8,9 +8,20 @@ IMAGE_TAG="${IMAGE_TAG:-latest}"
 VALUES_FILE="${VALUES_FILE:-helm/opsnexus/values-dev.yaml}"
 
 echo "==> 1. Checking kubectl, helm, and K3s connectivity"
-command -v kubectl >/dev/null
-command -v helm >/dev/null
-kubectl cluster-info >/dev/null
+if ! command -v kubectl >/dev/null 2>&1; then
+  echo "ERROR: 'kubectl' not found. Install K3s first: curl -sfL https://get.k3s.io | sh -" >&2
+  exit 1
+fi
+if ! command -v helm >/dev/null 2>&1; then
+  echo "ERROR: 'helm' not found. Install Helm first: curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash" >&2
+  exit 1
+fi
+if ! kubectl cluster-info >/dev/null 2>&1; then
+  echo "ERROR: Cannot reach Kubernetes cluster. Check K3s status and ~/.kube/config:" >&2
+  echo "  mkdir -p ~/.kube && sudo cp /etc/rancher/k3s/k3s.yaml ~/.kube/config" >&2
+  echo "  sudo chown \$(id -u):\$(id -g) ~/.kube/config && chmod 600 ~/.kube/config" >&2
+  exit 1
+fi
 
 echo "==> 2. Validating Helm chart & rendered templates"
 helm lint helm/opsnexus
