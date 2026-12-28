@@ -113,6 +113,58 @@ All 6 phases are integrated under a single unified helper script for Linux/macOS
 ./scripts/opsnexus.sh down           # Stop Compose services (keeps persistent volumes)
 ```
 
+## Accessing Services, Ports & Credentials
+
+All services stay **private on `127.0.0.1` / `ClusterIP`** by default.
+
+| Service | Mode | Port / URL | How to Connect / Credentials |
+|---|---|---|---|
+| **OpsNexus UI** | Compose | `http://127.0.0.1:8080` | Started by `up-compose` or `up-monitoring`. Create first admin on the **Initial Admin Setup** screen. |
+| **OpsNexus UI** | K3s / Argo CD | `http://127.0.0.1:8080` | Run `kubectl -n opsnexus port-forward svc/opsnexus-demo-frontend 8080:80` *(use `svc/opsnexus-frontend` if deployed via manual Phase 4 Helm)*. |
+| **Backend API Docs** | Compose / K3s | `http://127.0.0.1:8000/docs` | Available directly in Compose, or via `kubectl -n opsnexus port-forward svc/opsnexus-demo-backend 8000:8000`. |
+| **Health Probes** | Compose / K3s | `/health/live`, `/health/ready` | On `:8000` (backend) or proxied through `:8080`. |
+| **App Metrics** | Compose / K3s | `http://127.0.0.1:8080/metrics` | Prometheus text format exposed by FastAPI. |
+| **Argo CD UI** | K3s | `https://127.0.0.1:8443` | Run `kubectl -n argocd port-forward svc/argocd-server 8443:443`. Use **`https://`** and accept the self-signed cert. Username: `admin`. |
+| **Prometheus** | Compose (`monitoring`) | `http://127.0.0.1:9090` | Check **Status → Targets** (`opsnexus-backend` = `UP`) and **Alerts** (4 rules loaded). |
+| **Grafana** | Compose (`monitoring`) | `http://127.0.0.1:3000` | Login with `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD` from `.env` (default `admin` / `change-me-locally`). Open **Dashboards → OpsNexus → OpsNexus Platform Overview**. |
+
+### Useful Credential & Tunnel Commands
+
+```bash
+# Retrieve Argo CD initial admin password (never commit or paste into logs)
+kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d; echo
+
+# Access private VM ports from a Windows laptop (run in Windows PowerShell)
+ssh -L 8080:127.0.0.1:8080 -L 8443:127.0.0.1:8443 -L 9090:127.0.0.1:9090 -L 3000:127.0.0.1:3000 <user>@<vm-ip>
+```
+
+> **Note:** On Rocky Linux 9 VMs running K3s, allow internal cluster CIDRs in `firewalld` so `metrics-server` and Argo CD can communicate:
+> ```bash
+> sudo firewall-cmd --permanent --zone=trusted --add-source=10.42.0.0/16
+> sudo firewall-cmd --permanent --zone=trusted --add-source=10.43.0.0/16
+> sudo firewall-cmd --reload
+> ```
+
+### Stopping Everything Cleanly (When Done)
+
+```bash
+# 1. Stop any running port-forwards
+# Press Ctrl+C in each terminal running `kubectl port-forward`.
+
+# 2. Stop Docker Compose + Prometheus + Grafana (keeps persistent volumes/data)
+./scripts/opsnexus.sh down
+# Low-RAM option (stop only monitoring, keep OpsNexus app running):
+docker compose stop prometheus grafana
+
+# 3. Stop/remove the OpsNexus app inside K3s (optional)
+kubectl delete -f argocd/application.yaml   # Argo CD managed (or: helm -n opsnexus uninstall opsnexus)
+
+# 4. Stop the K3s cluster service on the VM (optional, frees RAM/CPU; keeps state)
+sudo systemctl stop k3s
+```
+
+*(Only add `-v` to `docker compose down -v` if you intentionally want to **delete** the SQLite, Prometheus, and Grafana volumes.)*
+
 ## Phase Integration Overview
 
 | Phase | Capability | Location |
@@ -155,6 +207,7 @@ Full details live in [docs/issues-and-resolutions.md](docs/issues-and-resolution
 | **4. K3s / Helm** | Stale ConfigMap pods; silent `verify-phase4.sh` exit; `can-i` exit code | Added `checksum/config` annotation, aligned prod tag, explicit prerequisite checks & `\|\| true` |
 | **5. Argo CD** | `project: default` mismatch; K3s `DiskPressure` at 93% `/` | Bound `project: opsnexus`; pruned Docker cache (→ 53% `/`), restarted K3s, waited for Redis/controller |
 | **6. Monitoring** | Prometheus first-scrape race (`9.6s` vs `15s` interval) | Added 45s wait loop for `"health":"up"` in `scripts/verify-phase6.sh` |
+| **6. K3s Metrics** | Rocky Linux 9 `firewalld` blocked kubelet `:10250` (`503` on Metrics tab) | Added `10.42.0.0/16` & `10.43.0.0/16` to `firewalld` `trusted` zone |
 
 ## Security Notes
 

@@ -112,3 +112,15 @@ A factual log of real issues hit while building, containerizing, running CI/CD, 
 ### 19. Prometheus first-scrape race condition in `scripts/verify-phase6.sh`
 - **Issue:** `docker compose --profile monitoring up -d --wait` completed in `9.6s`, before Prometheus's `15s` first scrape of `backend:8000`, so the immediate `"health":"up"` check exited early even though all 4 containers were healthy.
 - **Resolution:** Added a retry loop (up to 45s) waiting for `opsnexus-backend` target health `"up"` in `scripts/verify-phase6.sh`, and integrated all 6 phases under `scripts/opsnexus.sh`.
+
+### 20. Rocky Linux 9 `firewalld` blocking K3s `metrics-server` (`no route to host`)
+- **Issue:** OpsNexus UI **Kubernetes → Metrics** tab returned `503 Service Unavailable` for `apis/metrics.k8s.io/v1beta1`. In `kube-system`, `metrics-server` stayed `0/1 Running` with `dial tcp <node-ip>:10250: connect: no route to host` because Rocky Linux 9's `firewalld` blocked K3s pod traffic (`10.42.0.0/16`, `10.43.0.0/16`) from reaching kubelet port `10250` (and caused intermittent internal `10.43.x.x:6379` Redis timeouts for Argo CD).
+- **Resolution:** Added official K3s internal CIDR rules to `firewalld`'s `trusted` zone (no public exposure):
+  ```bash
+  sudo firewall-cmd --permanent --zone=trusted --add-source=10.42.0.0/16
+  sudo firewall-cmd --permanent --zone=trusted --add-source=10.43.0.0/16
+  sudo firewall-cmd --reload
+  kubectl -n kube-system rollout status deploy/metrics-server --timeout=90s
+  kubectl top pods -n opsnexus
+  ```
+  `metrics-server` became `1/1 Ready`, and live pod CPU/memory appeared in **OpsNexus → Kubernetes → Metrics**.
