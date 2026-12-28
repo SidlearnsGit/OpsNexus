@@ -102,7 +102,7 @@ B. GitHub Actions
 - Lint and test application
 - Build container images
 - Scan dependencies/images using free tools
-- Publish versioned images to GHCR
+- Publish versioned images to Dockerhub
 - Use least-privilege permissions
 - Never expose secrets in logs
 
@@ -184,7 +184,7 @@ PHASE 2:
 Containerize and verify using Docker Compose.
 
 PHASE 3:
-Implement GitHub Actions CI and GHCR publishing.
+Implement GitHub Actions CI and Dockerhub publishing.
 
 PHASE 4:
 Deploy to local K3s using Helm.
