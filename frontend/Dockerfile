@@ -9,10 +9,13 @@ COPY src ./src
 RUN npm run build
 
 # Stage 2: Unprivileged Nginx runtime (non-root UID 101, port 8080)
-FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime
+FROM nginx/nginx-unprivileged:alpine AS runtime
 
 ENV BACKEND_HOST=backend:8000 \
     NGINX_ENVSUBST_FILTER=^BACKEND_HOST$
+
+USER 0
+RUN apk upgrade --no-cache
 
 COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=builder /app/dist /usr/share/nginx/html
