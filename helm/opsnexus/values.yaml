@@ -1,0 +1,60 @@
+fullnameOverride: ""
+
+imagePullSecrets: []
+
+backend:
+  image:
+    repository: docker.io/vensid007/opsnexus-backend
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  service:
+    port: 8000
+  resources:
+    requests:
+      cpu: 100m
+      memory: 192Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  config:
+    env: production
+    dbPath: /data/opsnexus.db
+    corsOrigins: "http://localhost:8080,http://127.0.0.1:8080"
+    sessionTtlHours: "12"
+    cookieSecure: "false"
+    allowInitialSetup: "true"
+    k8sMode: in_cluster
+    k8sMaxLogLines: "200"
+  # Optional pre-created Secret holding OPSNEXUS_ADMIN_EMAIL / OPSNEXUS_ADMIN_PASSWORD
+  existingSecretName: "opsnexus-secrets"
+  persistence:
+    enabled: true
+    size: 2Gi
+    storageClassName: ""
+
+frontend:
+  replicas: 1
+  image:
+    repository: docker.io/vensid007/opsnexus-frontend
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 80
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+rbac:
+  create: true
+  serviceAccountName: opsnexus-readonly
+
+ingress:
+  enabled: false
+  className: traefik
+  host: opsnexus.local
+  tls: []

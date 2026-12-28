@@ -1,0 +1,105 @@
+name: opsnexus
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: ${IMAGE_REGISTRY:-docker.io}/${IMAGE_OWNER:-vensid007}/opsnexus-backend:${IMAGE_TAG:-latest}
+    container_name: opsnexus-backend
+    restart: unless-stopped
+    environment:
+      OPSNEXUS_ENV: ${OPSNEXUS_ENV:-production}
+      OPSNEXUS_DB_PATH: /data/opsnexus.db
+      OPSNEXUS_CORS_ORIGINS: ${OPSNEXUS_CORS_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
+      OPSNEXUS_SESSION_TTL_HOURS: ${OPSNEXUS_SESSION_TTL_HOURS:-12}
+      OPSNEXUS_COOKIE_SECURE: ${OPSNEXUS_COOKIE_SECURE:-false}
+      OPSNEXUS_ALLOW_INITIAL_SETUP: ${OPSNEXUS_ALLOW_INITIAL_SETUP:-true}
+      OPSNEXUS_ADMIN_EMAIL: ${OPSNEXUS_ADMIN_EMAIL:-}
+      OPSNEXUS_ADMIN_NAME: ${OPSNEXUS_ADMIN_NAME:-Admin}
+      OPSNEXUS_ADMIN_PASSWORD: ${OPSNEXUS_ADMIN_PASSWORD:-}
+      OPSNEXUS_K8S_MODE: ${OPSNEXUS_K8S_MODE:-disabled}
+      OPSNEXUS_K8S_NAMESPACE: ${OPSNEXUS_K8S_NAMESPACE:-opsnexus}
+      OPSNEXUS_K8S_MAX_LOG_LINES: ${OPSNEXUS_K8S_MAX_LOG_LINES:-200}
+    volumes:
+      - opsnexus_data:/data
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: ${IMAGE_REGISTRY:-docker.io}/${IMAGE_OWNER:-vensid007}/opsnexus-frontend:${IMAGE_TAG:-latest}
+    container_name: opsnexus-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+      - /var/run
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  # Optional monitoring stack (start with: docker compose --profile monitoring up -d)
+  prometheus:
+    profiles: ["monitoring"]
+    image: prom/prometheus:v2.55.1
+    container_name: opsnexus-prometheus
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=7d"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  grafana:
+    profiles: ["monitoring"]
+    image: grafana/grafana:11.3.1
+    container_name: opsnexus-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me-locally}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - prometheus
+
+volumes:
+  opsnexus_data:
+  prometheus_data:
+  grafana_data:

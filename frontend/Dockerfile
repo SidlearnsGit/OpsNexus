@@ -1,0 +1,24 @@
+# Stage 1: Build static React + TypeScript bundle
+FROM node:22-alpine AS builder
+
+WORKDIR /app
+COPY package.json package-lock.json* ./
+RUN npm ci || npm install
+COPY index.html tsconfig.json vite.config.ts eslint.config.js ./
+COPY src ./src
+RUN npm run build
+
+# Stage 2: Unprivileged Nginx runtime (non-root UID 101, port 8080)
+FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime
+
+ENV BACKEND_HOST=backend:8000 \
+    NGINX_ENVSUBST_FILTER=^BACKEND_HOST$
+
+COPY nginx.conf /etc/nginx/templates/default.conf.template
+COPY --from=builder /app/dist /usr/share/nginx/html
+
+USER 101
+EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+    CMD wget -q -O /dev/null http://127.0.0.1:8080/nginx-health || exit 1

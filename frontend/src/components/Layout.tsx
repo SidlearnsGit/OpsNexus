@@ -1,0 +1,68 @@
+import {
+  Activity,
+  AlertTriangle,
+  Boxes,
+  GitBranch,
+  LayoutDashboard,
+  LogOut,
+  Server,
+} from "lucide-react";
+import { NavLink, Outlet } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+
+const NAV_ITEMS = [
+  { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
+  { to: "/applications", label: "Applications", icon: Boxes },
+  { to: "/releases", label: "Releases", icon: GitBranch },
+  { to: "/incidents", label: "Incidents", icon: AlertTriangle },
+  { to: "/kubernetes", label: "Kubernetes", icon: Server },
+];
+
+export function Layout() {
+  const { user, logout } = useAuth();
+
+  return (
+    <div className="app-shell">
+      <aside className="sidebar">
+        <div className="brand">
+          <div className="brand-mark">
+            <Activity size={18} />
+          </div>
+          <div>
+            <div className="brand-title">OpsNexus</div>
+            <div className="brand-tag">Build. Deploy. Monitor. Recover.</div>
+          </div>
+        </div>
+
+        <nav className="nav" aria-label="Primary navigation">
+          {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}
+            >
+              <Icon size={17} />
+              <span>{label}</span>
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className="sidebar-footer">
+          <div className="user-meta">
+            <div>{user?.full_name}</div>
+            <div className="user-role">{user?.role}</div>
+          </div>
+          <button className="btn" type="button" onClick={() => void logout()}>
+            <LogOut size={15} />
+            <span>Sign out</span>
+          </button>
+        </div>
+      </aside>
+
+      <main className="main-area">
+        <Outlet />
+      </main>
+    </div>
+  );
+}

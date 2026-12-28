@@ -1,0 +1,158 @@
+export type Role = "admin" | "operator" | "viewer";
+export type Environment = "development" | "staging" | "production";
+export type DeploymentStatus = "healthy" | "degraded" | "deploying" | "failed" | "unknown";
+export type HealthStatus = "healthy" | "degraded" | "down" | "unknown";
+export type ReleaseStatus = "pending" | "rolling_out" | "deployed" | "failed" | "rolled_back";
+export type RollbackStatus = "pending_approval" | "approved" | "rejected" | "executed";
+export type IncidentSeverity = "critical" | "high" | "medium" | "low";
+export type IncidentStatus = "open" | "investigating" | "mitigated" | "resolved";
+
+export interface User {
+  id: number;
+  email: string;
+  full_name: string;
+  role: Role;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface AuthStatus {
+  setup_required: boolean;
+  authenticated: boolean;
+  user: User | null;
+}
+
+export interface Application {
+  id: number;
+  name: string;
+  description: string;
+  environment: Environment;
+  namespace: string;
+  current_version: string;
+  image_ref: string;
+  repo_url: string;
+  health_url: string;
+  deployment_status: DeploymentStatus;
+  health_status: HealthStatus;
+  owner_team: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Release {
+  id: number;
+  application_id: number;
+  application_name: string;
+  version: string;
+  image_ref: string;
+  environment: Environment;
+  commit_sha: string;
+  status: ReleaseStatus;
+  notes: string;
+  created_by: number | null;
+  created_by_name: string | null;
+  created_at: string;
+}
+
+export interface RollbackRequest {
+  id: number;
+  application_id: number;
+  application_name: string;
+  target_release_id: number;
+  target_version: string;
+  target_image_ref: string;
+  reason: string;
+  status: RollbackStatus;
+  requested_by: number | null;
+  requested_by_name: string | null;
+  approved_by: number | null;
+  approved_by_name: string | null;
+  decision_note: string;
+  created_at: string;
+  decided_at: string | null;
+}
+
+export interface IncidentNote {
+  id: number;
+  incident_id: number;
+  body: string;
+  author_id: number | null;
+  author_name: string | null;
+  created_at: string;
+}
+
+export interface Incident {
+  id: number;
+  title: string;
+  severity: IncidentSeverity;
+  status: IncidentStatus;
+  application_id: number | null;
+  application_name: string | null;
+  summary: string;
+  resolution: string;
+  created_by: number | null;
+  created_by_name: string | null;
+  created_at: string;
+  updated_at: string;
+  resolved_at: string | null;
+  notes: IncidentNote[];
+}
+
+export interface DashboardSummary {
+  applications_total: number;
+  applications_healthy: number;
+  applications_degraded: number;
+  applications_failed: number;
+  open_incidents_total: number;
+  open_incidents_by_severity: Record<string, number>;
+  pending_rollbacks: number;
+  recent_incidents: Incident[];
+  recent_releases: Release[];
+  applications: Application[];
+  kubernetes_connected: boolean;
+  kubernetes_mode: string;
+}
+
+export interface K8sStatus {
+  connected: boolean;
+  mode: string;
+  default_namespace: string;
+  server_version: string | null;
+  message: string;
+}
+
+export interface K8sDeployment {
+  name: string;
+  namespace: string;
+  replicas: number;
+  ready_replicas: number;
+  available_replicas: number;
+  updated_replicas: number;
+  images: string[];
+  created_at: string;
+}
+
+export interface K8sPod {
+  name: string;
+  namespace: string;
+  phase: string;
+  ready: string;
+  restarts: number;
+  node_name: string | null;
+  containers: string[];
+  started_at: string | null;
+}
+
+export interface K8sService {
+  name: string;
+  namespace: string;
+  type: string;
+  cluster_ip: string;
+  ports: Array<{ name: string | null; port: number; target_port: string | number; protocol: string }>;
+}
+
+export interface K8sPodMetric {
+  pod: string;
+  timestamp: string;
+  containers: Array<{ name: string; cpu: string; memory: string }>;
+}

@@ -1,0 +1,27 @@
+backend:
+  image:
+    tag: "0.1.0"
+    pullPolicy: Always
+  config:
+    env: production
+    corsOrigins: "https://opsnexus.local"
+    cookieSecure: "true"
+    allowInitialSetup: "false"
+    k8sMode: in_cluster
+  persistence:
+    size: 5Gi
+  resources:
+    requests:
+      cpu: 200m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 768Mi
+
+frontend:
+  replicas: 2
+
+ingress:
+  enabled: true
+  className: traefik
+  host: opsnexus.local

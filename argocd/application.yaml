@@ -1,0 +1,35 @@
+# Argo CD Application for OpsNexus (GitOps)
+# Keep Argo CD private (ClusterIP + port-forward; do NOT expose publicly).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: opsnexus-demo
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/SidlearnsGit/OpsNexus
+    targetRevision: master # Change to 'main' if you rename your default branch
+    path: helm/opsnexus
+    helm:
+      valueFiles:
+        - values.yaml
+        - values-dev.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: opsnexus
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ApplyOutOfSyncOnly=true
+    retry:
+      limit: 3
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 1m

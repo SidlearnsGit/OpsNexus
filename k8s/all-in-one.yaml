@@ -1,0 +1,242 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: opsnexus
+  labels:
+    app.kubernetes.io/part-of: opsnexus
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: opsnexus-readonly
+  namespace: opsnexus
+automountServiceAccountToken: true
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: opsnexus-readonly
+  namespace: opsnexus
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "services"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["metrics.k8s.io"]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: opsnexus-readonly
+  namespace: opsnexus
+subjects:
+  - kind: ServiceAccount
+    name: opsnexus-readonly
+    namespace: opsnexus
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: opsnexus-readonly
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: opsnexus-config
+  namespace: opsnexus
+data:
+  OPSNEXUS_ENV: "production"
+  OPSNEXUS_DB_PATH: "/data/opsnexus.db"
+  OPSNEXUS_CORS_ORIGINS: "http://localhost:8080,http://127.0.0.1:8080"
+  OPSNEXUS_SESSION_TTL_HOURS: "12"
+  OPSNEXUS_COOKIE_SECURE: "false"
+  OPSNEXUS_ALLOW_INITIAL_SETUP: "true"
+  OPSNEXUS_K8S_MODE: "in_cluster"
+  OPSNEXUS_K8S_NAMESPACE: "opsnexus"
+  OPSNEXUS_K8S_MAX_LOG_LINES: "200"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: opsnexus-data
+  namespace: opsnexus
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opsnexus-backend
+  namespace: opsnexus
+  labels:
+    app.kubernetes.io/name: opsnexus-backend
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opsnexus-backend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: opsnexus-backend
+    spec:
+      serviceAccountName: opsnexus-readonly
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+      containers:
+        - name: backend
+          image: docker.io/vensid007/opsnexus-backend:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: opsnexus-config
+            - secretRef:
+                name: opsnexus-secrets
+                optional: true
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          resources:
+            requests:
+              cpu: 100m
+              memory: 192Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: opsnexus-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: opsnexus-backend
+  namespace: opsnexus
+  labels:
+    app.kubernetes.io/name: opsnexus-backend
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: opsnexus-backend
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opsnexus-frontend
+  namespace: opsnexus
+  labels:
+    app.kubernetes.io/name: opsnexus-frontend
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opsnexus-frontend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: opsnexus-frontend
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+      containers:
+        - name: frontend
+          image: docker.io/vensid007/opsnexus-frontend:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: BACKEND_HOST
+              value: "opsnexus-backend:8000"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          readinessProbe:
+            httpGet:
+              path: /nginx-health
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /nginx-health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 20
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: opsnexus-frontend
+  namespace: opsnexus
+  labels:
+    app.kubernetes.io/name: opsnexus-frontend
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: opsnexus-frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
