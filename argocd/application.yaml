@@ -8,12 +8,13 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  project: default
+  project: opsnexus
   source:
     repoURL: https://github.com/SidlearnsGit/OpsNexus
     targetRevision: master # Change to 'main' if you rename your default branch
     path: helm/opsnexus
     helm:
+      releaseName: opsnexus-demo
       valueFiles:
         - values.yaml
         - values-dev.yaml

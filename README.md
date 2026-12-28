@@ -99,6 +99,13 @@ To enable automated image publishing on push in `SidlearnsGit/OpsNexus`, add the
 - `DOCKERHUB_USERNAME`: `vensid007`
 - `DOCKERHUB_TOKEN`: a free Docker Hub Personal Access Token (Read & Write scope)
 
+## Verification Scripts (Linux VM)
+
+- `./scripts/verify-phase2.sh` — Docker Compose build, non-root UIDs, health/proxy/metrics, SQLite persistence
+- `./scripts/verify-phase4.sh` — K3s + Helm deploy, rollout, read-only RBAC boundaries, live probes
+- `./scripts/verify-phase5.sh` — Argo CD GitOps sync, health, and drift self-heal check
+- `./scripts/verify-phase6.sh` — Optional Prometheus + Grafana live scrape, alert rules & dashboard check
+
 ## Documentation
 
 - [Deployment & Rollback Guide](docs/deployment-and-rollback.md)
@@ -115,4 +122,4 @@ To enable automated image publishing on push in `SidlearnsGit/OpsNexus`, add the
 
 ## License
 
-MIT (or choose your preferred open-source license before publishing).
+Licensed under the [MIT License](LICENSE).

@@ -24,7 +24,11 @@ kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.pas
 
 1. Confirm `repoURL` (`https://github.com/SidlearnsGit/OpsNexus`) and `targetRevision` (`master`, or `main` if renamed) in `argocd/application.yaml` and `argocd/appproject.yaml`.
 2. Ensure `opsnexus-secrets` exists in namespace `opsnexus` if you want env-bootstrapped admin creds (optional; otherwise the UI Setup screen handles first admin creation).
-3. Apply:
+3. If you previously deployed Phase 4 manually (`helm upgrade --install opsnexus -n opsnexus`), uninstall it first so two backend deployments do not run side by side:
+   ```bash
+   helm -n opsnexus uninstall opsnexus
+   ```
+4. Apply the least-privilege `AppProject` and `Application`:
 
 ```bash
 kubectl apply -f argocd/appproject.yaml
@@ -47,7 +51,7 @@ Because Git is the source of truth, roll back by reverting the Git commit (prefe
 
 ```bash
 git revert <bad-commit-sha>
-git push origin main
+git push origin master # or 'main' if renamed
 ```
 
 For an emergency manual rollback inside Argo CD (temporarily disabling auto-sync):
