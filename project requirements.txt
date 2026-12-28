@@ -1,0 +1,220 @@
+Act as a Senior Full-Stack Engineer, DevOps Architect and SRE.
+
+PROJECT: OpsNexus
+TAGLINE: Build. Deploy. Monitor. Recover.
+
+GOAL:
+Build a functional, portfolio-ready, cloud-native DevOps
+platform demonstrating the complete software delivery
+lifecycle from development to Kubernetes operations.
+
+CONSTRAINTS:
+- Zero paid services, APIs or cloud resources.
+- Use free/open-source tools.
+- Target: Linux VM, 8 vCPU, 10GB RAM, 65GB storage.
+- Development assisted by Antigravity.
+- Prefer simplicity, security and maintainability.
+- No mock implementations for core features.
+- No unnecessary frameworks or microservices.
+- Never expose credentials or commit secrets.
+- Do not execute destructive commands without approval.
+- Work incrementally; verify each phase.
+- Minimize explanations and token usage.
+- Reuse existing code when possible.
+
+STACK:
+Frontend: React + TypeScript
+Backend: Python + FastAPI
+Database: SQLite
+Containerization: Docker
+CI: GitHub Actions
+Registry: Dockerhub container image librabry.
+Kubernetes: K3s
+CD: Argo CD
+Packaging: Helm
+Monitoring: Prometheus + Grafana
+Hosting: Local VMware Linux VM
+
+APPLICATION FEATURES:
+
+1. Authentication
+   - Secure login
+   - Password hashing
+   - Session management
+
+2. Dashboard
+   - Registered applications
+   - Deployment status
+   - Application health
+   - Recent incidents
+   - Release history
+
+3. Application Management
+   - Register applications
+   - Store application metadata
+   - Display environment and version
+   - View deployment details
+
+4. Kubernetes Integration
+   - Read deployment status
+   - View Pods and Services
+   - Retrieve container logs
+   - Display resource usage when available
+   - Use read-only RBAC initially
+
+5. CI/CD Integration
+   - GitHub Actions workflows
+   - Automated linting and tests
+   - Docker image builds
+   - Versioned image publishing
+   - Deployment history
+
+6. Release Management
+   - Track image versions
+   - Show rollout status
+   - Request rollback
+   - Require explicit approval before changes
+
+7. Incident Management
+   - Create and update incidents
+   - Record severity and affected service
+   - Track investigation notes
+   - Document resolution
+
+8. Monitoring
+   - Health endpoints
+   - Prometheus-compatible metrics
+   - Grafana dashboard configuration
+   - Basic availability alerts
+
+DEVOPS REQUIREMENTS:
+
+A. Docker
+- Production Dockerfiles
+- Multi-stage builds where useful
+- Docker Compose for local development
+- Health checks
+- Non-root containers
+- Persistent database storage
+
+B. GitHub Actions
+- Trigger on push and pull request
+- Lint and test application
+- Build container images
+- Scan dependencies/images using free tools
+- Publish versioned images to GHCR
+- Use least-privilege permissions
+- Never expose secrets in logs
+
+C. Kubernetes
+- K3s deployment
+- Separate namespace
+- Deployments and Services
+- ConfigMaps and Secrets
+- PersistentVolumeClaim for SQLite
+- Resource requests and limits
+- Readiness and liveness probes
+- Rolling update strategy
+- Secure ServiceAccount and RBAC
+
+D. Helm
+- Reusable Helm chart
+- Configurable image tags
+- Environment-specific values
+- Validate templates before deployment
+
+E. Argo CD
+- GitOps-based deployment
+- Git as source of truth
+- Automated sync for demo environment
+- Detect configuration drift
+- Document rollback procedure
+- Do not expose Argo CD publicly
+
+F. Monitoring
+- Expose application metrics
+- Provide Prometheus configuration
+- Provide Grafana dashboard definitions
+- Include basic alert rules
+- Make monitoring optional for limited RAM
+
+G. Troubleshooting
+Document and test:
+- CrashLoopBackOff
+- ImagePullBackOff
+- Failed readiness probe
+- Database connection failure
+- Incorrect configuration
+- Failed deployment
+- Application rollback
+
+SECURITY:
+- Validate all API inputs.
+- Protect authenticated endpoints.
+- Restrict Kubernetes API access.
+- No arbitrary shell execution.
+- No unrestricted log or file access.
+- Require human approval for mutations.
+- Use environment variables for secrets.
+- Never commit .env or kubeconfig.
+- Keep local services private by default.
+
+DELIVERABLES:
+1. Complete working application source code.
+2. Frontend and backend tests.
+3. Dockerfiles and Docker Compose.
+4. GitHub Actions CI workflow.
+5. Kubernetes manifests.
+6. Helm chart.
+7. Argo CD Application manifest.
+8. Monitoring configuration.
+9. .env.example.
+10. README with architecture and setup.
+11. Deployment and rollback instructions.
+12. Troubleshooting runbook.
+13. Demo scenarios for interviews.
+
+IMPLEMENTATION STRATEGY:
+
+PHASE 1:
+Build the functional frontend, backend,
+database, authentication and tests.
+
+PHASE 2:
+Containerize and verify using Docker Compose.
+
+PHASE 3:
+Implement GitHub Actions CI and GHCR publishing.
+
+PHASE 4:
+Deploy to local K3s using Helm.
+
+PHASE 5:
+Configure Argo CD GitOps deployment.
+
+PHASE 6:
+Add monitoring, incident workflows,
+failure testing and documentation.
+
+EXECUTION RULES:
+- Inspect the repository before making changes.
+- Implement one phase at a time.
+- Write actual files, not pseudocode.
+- Run available tests after each phase.
+- Fix failures before proceeding.
+- Do not claim success without verification.
+- If infrastructure is unavailable, generate
+  deployment files and mark tests as pending.
+- Do not fabricate command outputs.
+- Avoid unnecessary dependencies.
+- Keep responses concise.
+- Report only files changed, test results,
+  blockers and the next action.
+- Ask questions only when essential.
+
+START NOW:
+Inspect the workspace, establish the project
+structure and implement Phase 1.
+
+Continue through subsequent phases when
+prerequisites are available and verified.
