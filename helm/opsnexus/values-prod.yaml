@@ -20,6 +20,9 @@ backend:
 
 frontend:
   replicas: 2
+  image:
+    tag: "0.1.0"
+    pullPolicy: Always
 
 ingress:
   enabled: true

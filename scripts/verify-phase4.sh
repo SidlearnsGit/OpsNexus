@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+NAMESPACE="${NAMESPACE:-opsnexus}"
+RELEASE="${RELEASE:-opsnexus}"
+IMAGE_TAG="${IMAGE_TAG:-latest}"
+VALUES_FILE="${VALUES_FILE:-helm/opsnexus/values-dev.yaml}"
+
+echo "==> 1. Checking kubectl, helm, and K3s connectivity"
+command -v kubectl >/dev/null
+command -v helm >/dev/null
+kubectl cluster-info >/dev/null
+
+echo "==> 2. Validating Helm chart & rendered templates"
+helm lint helm/opsnexus
+helm template "${RELEASE}" helm/opsnexus -f helm/opsnexus/values.yaml -f "${VALUES_FILE}" >/dev/null
+
+echo "==> 3. Ensuring namespace '${NAMESPACE}' exists"
+kubectl create namespace "${NAMESPACE}" --dry-run=client -o yaml | kubectl apply -f -
+
+echo "==> 4. Deploying OpsNexus with Helm (image tag: ${IMAGE_TAG})"
+helm upgrade --install "${RELEASE}" helm/opsnexus \
+  --namespace "${NAMESPACE}" \
+  -f helm/opsnexus/values.yaml \
+  -f "${VALUES_FILE}" \
+  --set backend.image.tag="${IMAGE_TAG}" \
+  --set frontend.image.tag="${IMAGE_TAG}" \
+  --wait --timeout 180s
+
+echo "==> 5. Checking rollout status & core resources"
+kubectl -n "${NAMESPACE}" rollout status "deploy/${RELEASE}-backend" --timeout=120s
+kubectl -n "${NAMESPACE}" rollout status "deploy/${RELEASE}-frontend" --timeout=120s
+kubectl -n "${NAMESPACE}" get pods,svc,pvc,configmap,sa,role,rolebinding
+
+echo "==> 6. Verifying read-only RBAC boundaries"
+SA="system:serviceaccount:${NAMESPACE}:opsnexus-readonly"
+test "$(kubectl auth can-i get pods -n "${NAMESPACE}" --as="${SA}")" = "yes"
+test "$(kubectl auth can-i get deployments -n "${NAMESPACE}" --as="${SA}")" = "yes"
+test "$(kubectl auth can-i delete pods -n "${NAMESPACE}" --as="${SA}" || true)" = "no"
+test "$(kubectl auth can-i create secrets -n "${NAMESPACE}" --as="${SA}" || true)" = "no"
+echo "    RBAC read-only verification PASSED."
+
+echo "==> 7. Probing live endpoints via temporary port-forward"
+kubectl -n "${NAMESPACE}" port-forward "svc/${RELEASE}-frontend" 18080:80 >/tmp/opsnexus-pf-fe.log 2>&1 &
+PF_FE=$!
+kubectl -n "${NAMESPACE}" port-forward "svc/${RELEASE}-backend" 18000:8000 >/tmp/opsnexus-pf-be.log 2>&1 &
+PF_BE=$!
+trap 'kill "${PF_FE}" "${PF_BE}" >/dev/null 2>&1 || true' EXIT
+
+sleep 3
+curl -fsS http://127.0.0.1:18000/health/live | grep -q '"alive"'
+curl -fsS http://127.0.0.1:18000/health/ready | grep -q '"ok"'
+curl -fsS http://127.0.0.1:18080/nginx-health | grep -q 'ok'
+curl -fsS http://127.0.0.1:18080/api/v1/auth/status | grep -q 'authenticated'
+curl -fsS http://127.0.0.1:18080/metrics | grep -q 'opsnexus_http_requests_total'
+
+echo "==> Phase 4 K3s + Helm verification PASSED!"
+echo "    Access UI privately with:"
+echo "      kubectl -n ${NAMESPACE} port-forward svc/${RELEASE}-frontend 8080:80"
+echo "    Then open http://127.0.0.1:8080 (Kubernetes tab should show Connected in_cluster)."
