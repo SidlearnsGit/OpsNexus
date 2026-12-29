@@ -1,7 +1,9 @@
-import { Activity, Pause, Play } from "lucide-react";
+import { Pause, Play } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Navigate } from "react-router-dom";
 import { ApiError } from "../api/client";
+import { AuroraStarsCanvas } from "../components/AuroraStarsCanvas";
+import { OpsNexusLogo } from "../components/OpsNexusLogo";
 import { useAuth } from "../context/AuthContext";
 
 function getInitialReducedMotion(): boolean {
@@ -44,105 +46,95 @@ export function LoginPage() {
   return (
     <div className={`auth-screen ${motionPaused ? "auth-screen--paused" : ""}`}>
       <div className="auth-bg-layer" aria-hidden="true" />
+      <div className="auth-wave-illusion auth-wave-illusion--left" aria-hidden="true" />
+      <div className="auth-wave-illusion auth-wave-illusion--right" aria-hidden="true" />
+      <AuroraStarsCanvas paused={motionPaused} />
       <div className="auth-overlay" aria-hidden="true" />
+
       <div className="auth-card-wrap">
         <div className="auth-card-glow" aria-hidden="true" />
         <div className="auth-card-glow-track" aria-hidden="true">
           <div className="auth-card-glow auth-card-glow--secondary" />
         </div>
+
         <div className="auth-card">
-        <div className="auth-pill">
-          <span className="auth-pill-dot" aria-hidden="true" />
-          <span>Cloud-Native DevOps Platform</span>
-        </div>
-        <div className="brand" style={{ padding: 0, marginBottom: "1.35rem" }}>
-          <div className="brand-mark">
-            <Activity size={18} />
+          <div className="auth-brand-center">
+            <OpsNexusLogo size={38} />
+            <h1 className="auth-wordmark">OpsNexus</h1>
           </div>
-          <div>
-            <div className="brand-title">OpsNexus</div>
-            <div className="brand-tag">Build. Deploy. Monitor. Recover.</div>
-          </div>
-        </div>
+          <p className="auth-setup-note">
+            {setupRequired ? "Initial Admin Setup" : "Sign in to continue"}
+          </p>
 
-        <h1 className="page-title" style={{ fontSize: "1.25rem", marginBottom: "0.35rem" }}>
-          {setupRequired ? "Initial Admin Setup" : "Sign in to OpsNexus"}
-        </h1>
-        <p className="page-subtitle" style={{ marginBottom: "1.25rem" }}>
-          {setupRequired
-            ? "Create the first administrator account for this OpsNexus instance."
-            : "Enter your credentials to access the platform."}
-        </p>
-
-        {error && (
-          <div className="alert alert-err" role="alert">
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={(e) => void handleSubmit(e)} style={{ display: "grid", gap: "0.9rem" }}>
-          {setupRequired && (
-            <div className="field">
-              <label htmlFor="full-name">Full Name</label>
-              <input
-                id="full-name"
-                type="text"
-                required
-                minLength={2}
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Platform Admin"
-              />
+          {error && (
+            <div className="alert alert-err" role="alert">
+              {error}
             </div>
           )}
 
-          <div className="field">
-            <label htmlFor="email">Email</label>
-            <input
-              id="email"
-              type="email"
-              required
-              autoComplete="username"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@opsnexus.local"
-            />
-          </div>
+          <form onSubmit={(e) => void handleSubmit(e)} className="auth-form">
+            {setupRequired && (
+              <div className="field">
+                <label className="sr-only" htmlFor="full-name">Full Name</label>
+                <input
+                  id="full-name"
+                  type="text"
+                  required
+                  minLength={2}
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Full Name"
+                />
+              </div>
+            )}
 
-          <div className="field">
-            <label htmlFor="password">Password</label>
-            <input
-              id="password"
-              type="password"
-              required
-              minLength={setupRequired ? 8 : 1}
-              autoComplete={setupRequired ? "new-password" : "current-password"}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder={setupRequired ? "Minimum 8 characters" : "Password"}
-            />
-          </div>
+            <div className="field">
+              <label className="sr-only" htmlFor="email">Email</label>
+              <input
+                id="email"
+                type="email"
+                required
+                autoComplete="username"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Email"
+              />
+            </div>
 
-          <button className="btn btn-primary" type="submit" disabled={submitting}>
-            {submitting
-              ? "Please wait..."
-              : setupRequired
-                ? "Create Admin Account"
-                : "Sign In"}
-          </button>
-        </form>
+            <div className="field">
+              <label className="sr-only" htmlFor="password">Password</label>
+              <input
+                id="password"
+                type="password"
+                required
+                minLength={setupRequired ? 8 : 1}
+                autoComplete={setupRequired ? "new-password" : "current-password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={setupRequired ? "Password (min 8 characters)" : "Password"}
+              />
+            </div>
+
+            <button className="btn btn-primary auth-submit" type="submit" disabled={submitting}>
+              {submitting
+                ? "Please wait..."
+                : setupRequired
+                  ? "Create Admin Account"
+                  : "Sign in"}
+            </button>
+          </form>
         </div>
       </div>
 
       <button
         type="button"
         className="auth-motion-toggle"
+        title={motionPaused ? "Play background motion" : "Pause background motion"}
         aria-label={motionPaused ? "Play background motion" : "Pause background motion"}
         aria-pressed={motionPaused}
         onClick={() => setMotionPaused((prev) => !prev)}
       >
-        {motionPaused ? <Play size={13} /> : <Pause size={13} />}
-        <span>{motionPaused ? "Play" : "Pause"}</span>
+        {motionPaused ? <Play size={15} /> : <Pause size={15} />}
       </button>
     </div>
   );

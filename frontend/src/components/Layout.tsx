@@ -1,5 +1,4 @@
 import {
-  Activity,
   AlertTriangle,
   Boxes,
   GitBranch,
@@ -9,6 +8,7 @@ import {
 } from "lucide-react";
 import { NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { OpsNexusLogo } from "./OpsNexusLogo";
 
 const NAV_ITEMS = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
@@ -25,8 +25,8 @@ export function Layout() {
     <div className="app-shell">
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-mark">
-            <Activity size={18} />
+          <div className="brand-mark brand-mark--logo">
+            <OpsNexusLogo size={34} />
           </div>
           <div>
             <div className="brand-title">OpsNexus</div>

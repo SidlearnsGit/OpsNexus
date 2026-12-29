@@ -26,6 +26,7 @@ describe("LoginPage", () => {
     );
 
     await waitFor(() => {
+      expect(screen.getByText("OpsNexus")).toBeInTheDocument();
       expect(screen.getByText("Initial Admin Setup")).toBeInTheDocument();
     });
     expect(screen.getByLabelText("Full Name")).toBeInTheDocument();
@@ -48,8 +49,9 @@ describe("LoginPage", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("Sign in to OpsNexus")).toBeInTheDocument();
+      expect(screen.getByText("OpsNexus")).toBeInTheDocument();
     });
+    expect(screen.queryByText("Sign in to OpsNexus")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Full Name")).not.toBeInTheDocument();
   });
 });

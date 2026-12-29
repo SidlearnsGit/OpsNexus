@@ -5,6 +5,7 @@ WORKDIR /app
 COPY package.json package-lock.json* ./
 RUN npm ci || npm install
 COPY index.html tsconfig.json vite.config.ts eslint.config.js ./
+COPY public ./public
 COPY src ./src
 RUN npm run build
 
