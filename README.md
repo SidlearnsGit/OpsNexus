@@ -2,7 +2,9 @@
 
 **Build. Deploy. Monitor. Recover.**
 
-A portfolio-ready, cloud-native DevOps & Kubernetes Operations platform built strictly with **free and open-source tools** (zero paid services or cloud subscriptions). Designed to run on a local laptop or Linux VM (8 vCPU, 10GB RAM, 65GB storage).
+A portfolio-ready, cloud-native DevOps & Kubernetes Operations platform built strictly with **free and open-source tools** (zero paid services or cloud subscriptions). Designed to run anywhere — any Windows, Linux, or macOS laptop, or a local Linux VM (8 vCPU, 10GB RAM, 65GB storage).
+
+> **New here? Start with the [Complete Project Guide (`docs/PROJECT_GUIDE.md`)](docs/PROJECT_GUIDE.md)** — plain-English overview, scope, use cases, architecture, step-by-step run/stop guides for every OS, key learnings, real issues resolved, and 22 expected interview Q&As.
 
 ## Architecture
 
@@ -54,6 +56,26 @@ npm run dev
 ```
 
 Open **http://127.0.0.1:5173** and complete the **Initial Admin Setup** screen.
+
+## Run Anywhere (One-Command Portable Launchers)
+
+Zero cloud hosting or paid services required. Works on **any Windows, Linux, or macOS laptop** — automatically uses Docker Compose if available, or falls back to local Python + Node.js:
+
+```powershell
+# Windows (PowerShell)
+.\scripts\start-windows.ps1                 # Auto (Docker if running, else local)
+.\scripts\start-windows.ps1 -Mode local     # Force local Python + Node (no Docker)
+.\scripts\start-windows.ps1 -Mode docker -Monitoring
+.\scripts\start-windows.ps1 -Stop           # Stop cleanly (keeps saved data)
+```
+
+```bash
+# Linux / macOS
+./scripts/start-local.sh                    # Auto (Docker if running, else local)
+./scripts/start-local.sh local              # Force local Python + Node (no Docker)
+./scripts/start-local.sh monitoring         # Docker Compose + Prometheus + Grafana
+./scripts/start-local.sh stop               # Stop cleanly (keeps saved data)
+```
 
 ## Quick Start (Docker Compose)
 
@@ -185,6 +207,7 @@ sudo systemctl stop k3s
 
 ## Documentation
 
+- [Complete Project Guide & Interview Q&A](docs/PROJECT_GUIDE.md)
 - [Issues & Resolutions Log](docs/issues-and-resolutions.md)
 - [Deployment & Rollback Guide](docs/deployment-and-rollback.md)
 - [Argo CD GitOps Setup](argocd/README.md)

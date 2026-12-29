@@ -39,6 +39,7 @@ frontend/coverage/
 .DS_Store
 Thumbs.db
 *.log
+.opsnexus-pids/
 
 # Helm / K8s local artifacts
 helm/**/charts/
