@@ -16,6 +16,7 @@ export function KubernetesPage() {
   const [metrics, setMetrics] = useState<K8sPodMetric[]>([]);
   const [metricsMessage, setMetricsMessage] = useState("");
   const [logView, setLogView] = useState<{ pod: string; logs: string } | null>(null);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const loadStatus = useCallback(async () => {
@@ -58,9 +59,14 @@ export function KubernetesPage() {
   }, []);
 
   const refreshAll = useCallback(async () => {
-    const s = await loadStatus();
-    if (s?.connected) {
-      await loadTab(tab, namespace);
+    setLoading(true);
+    try {
+      const s = await loadStatus();
+      if (s?.connected) {
+        await loadTab(tab, namespace);
+      }
+    } finally {
+      setLoading(false);
     }
   }, [loadStatus, loadTab, tab, namespace]);
 
@@ -105,14 +111,16 @@ export function KubernetesPage() {
 
       {status && !status.connected && (
         <div className="alert alert-warn">
-          <strong>Cluster disconnected ({status.mode}):</strong> {status.message}
+          <strong>Cluster {status.state ?? "disconnected"} ({status.mode}):</strong> {status.message}
         </div>
       )}
       {status?.connected && (
         <div className="alert alert-ok">
-          Connected via <strong>{status.mode}</strong> · Kubernetes {status.server_version ?? "unknown"} · Read-only RBAC enforced.
+          Connected via <strong>{status.mode}</strong> ({status.state ?? "connected"}) · Kubernetes{" "}
+          {status.server_version ?? "unknown"} · Read-only RBAC enforced.
         </div>
       )}
+      {loading && <div className="page-subtitle" style={{ marginBottom: "0.5rem" }}>Querying cluster...</div>}
       {error && <div className="alert alert-err" role="alert">{error}</div>}
 
       <div className="tabs">

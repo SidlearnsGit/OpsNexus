@@ -1,25 +1,31 @@
 import {
   AlertTriangle,
   Boxes,
+  ClipboardList,
   GitBranch,
   LayoutDashboard,
   LogOut,
   Server,
+  Users,
+  Workflow,
 } from "lucide-react";
 import { NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { OpsNexusLogo } from "./OpsNexusLogo";
 
-const NAV_ITEMS = [
-  { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
-  { to: "/applications", label: "Applications", icon: Boxes },
-  { to: "/releases", label: "Releases", icon: GitBranch },
-  { to: "/incidents", label: "Incidents", icon: AlertTriangle },
-  { to: "/kubernetes", label: "Kubernetes", icon: Server },
-];
-
 export function Layout() {
-  const { user, logout } = useAuth();
+  const { user, logout, canWrite } = useAuth();
+
+  const navItems = [
+    { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
+    { to: "/applications", label: "Applications", icon: Boxes },
+    { to: "/releases", label: "Releases", icon: GitBranch },
+    { to: "/pipelines", label: "Pipelines", icon: Workflow },
+    { to: "/incidents", label: "Incidents", icon: AlertTriangle },
+    { to: "/kubernetes", label: "Kubernetes", icon: Server },
+    ...(canWrite ? [{ to: "/audit", label: "Audit Log", icon: ClipboardList }] : []),
+    { to: "/users", label: user?.role === "admin" ? "Users" : "Account", icon: Users },
+  ];
 
   return (
     <div className="app-shell">
@@ -35,7 +41,7 @@ export function Layout() {
         </div>
 
         <nav className="nav" aria-label="Primary navigation">
-          {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
+          {navItems.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}

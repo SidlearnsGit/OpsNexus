@@ -48,10 +48,22 @@ def test_application_crud_and_validation(admin_client: TestClient) -> None:
     )
     assert dup.status_code == 409
 
-    # Update
-    updated = admin_client.patch(
+    # Direct production version update requires explicit confirmation (prevents audit bypass)
+    blocked = admin_client.patch(
         f"/api/v1/applications/{app_id}",
         json={"deployment_status": "degraded", "current_version": "1.2.1"},
+    )
+    assert blocked.status_code == 400
+
+    # Confirmed update succeeds
+    updated = admin_client.patch(
+        f"/api/v1/applications/{app_id}",
+        json={
+            "deployment_status": "degraded",
+            "current_version": "1.2.1",
+            "confirmed": True,
+            "change_note": "Verified hotfix version",
+        },
     )
     assert updated.status_code == 200
     assert updated.json()["deployment_status"] == "degraded"

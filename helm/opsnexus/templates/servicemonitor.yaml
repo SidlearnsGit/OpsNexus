@@ -1,0 +1,27 @@
+{{- if .Values.serviceMonitor.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "opsnexus.fullname" . }}-backend
+  namespace: {{ .Values.serviceMonitor.namespace | default .Release.Namespace }}
+  labels:
+    {{- include "opsnexus.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opsnexus-backend
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  namespaceSelector:
+    matchNames:
+      - {{ .Release.Namespace }}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: {{ .Values.serviceMonitor.interval | default "30s" }}
+      {{- if .Values.serviceMonitor.bearerTokenSecret.name }}
+      authorization:
+        credentials:
+          name: {{ .Values.serviceMonitor.bearerTokenSecret.name }}
+          key: {{ .Values.serviceMonitor.bearerTokenSecret.key | default "token" }}
+      {{- end }}
+{{- end }}

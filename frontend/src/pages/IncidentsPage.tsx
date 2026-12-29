@@ -9,6 +9,10 @@ export function IncidentsPage() {
   const [apps, setApps] = useState<Application[]>([]);
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [filter, setFilter] = useState<string>("");
+  const [severityFilter, setSeverityFilter] = useState<"" | IncidentSeverity>("");
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<"newest" | "oldest" | "updated_desc">("newest");
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -21,18 +25,30 @@ export function IncidentsPage() {
   const [resolutionDrafts, setResolutionDrafts] = useState<Record<number, string>>({});
 
   const load = useCallback(async () => {
+    setLoading(true);
     try {
-      const query = filter ? `?status=${encodeURIComponent(filter)}` : "";
+      const params = new URLSearchParams({ sort, limit: "100" });
+      if (filter) {
+        params.set("status", filter);
+      }
+      if (severityFilter) {
+        params.set("severity", severityFilter);
+      }
+      if (search.trim()) {
+        params.set("search", search.trim());
+      }
       const [appList, incList] = await Promise.all([
         apiRequest<Application[]>("/api/v1/applications"),
-        apiRequest<Incident[]>(`/api/v1/incidents${query}`),
+        apiRequest<Incident[]>(`/api/v1/incidents?${params}`),
       ]);
       setApps(appList);
       setIncidents(incList);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to load incidents");
+    } finally {
+      setLoading(false);
     }
-  }, [filter]);
+  }, [filter, severityFilter, search, sort]);
 
   useEffect(() => {
     void load();
@@ -103,13 +119,42 @@ export function IncidentsPage() {
           <h1 className="page-title">Incident Management</h1>
           <p className="page-subtitle">Track outages, severity, investigation notes, and resolution history.</p>
         </div>
-        <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter incidents by status">
-          <option value="">All statuses</option>
-          <option value="open">Open</option>
-          <option value="investigating">Investigating</option>
-          <option value="mitigated">Mitigated</option>
-          <option value="resolved">Resolved</option>
-        </select>
+        <div className="inline-actions" style={{ flexWrap: "wrap" }}>
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search title / summary"
+            aria-label="Search incidents"
+            style={{ width: "170px" }}
+          />
+          <select
+            value={severityFilter}
+            onChange={(e) => setSeverityFilter(e.target.value as "" | IncidentSeverity)}
+            aria-label="Filter incidents by severity"
+          >
+            <option value="">All severities</option>
+            <option value="critical">critical</option>
+            <option value="high">high</option>
+            <option value="medium">medium</option>
+            <option value="low">low</option>
+          </select>
+          <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter incidents by status">
+            <option value="">All statuses</option>
+            <option value="open">Open</option>
+            <option value="investigating">Investigating</option>
+            <option value="mitigated">Mitigated</option>
+            <option value="resolved">Resolved</option>
+          </select>
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value as "newest" | "oldest" | "updated_desc")}
+            aria-label="Sort incidents"
+          >
+            <option value="newest">Newest</option>
+            <option value="oldest">Oldest</option>
+            <option value="updated_desc">Recently Updated</option>
+          </select>
+        </div>
       </div>
 
       {error && <div className="alert alert-err" role="alert">{error}</div>}
@@ -155,7 +200,9 @@ export function IncidentsPage() {
       )}
 
       <div style={{ display: "grid", gap: "1rem" }}>
-        {incidents.length === 0 ? (
+        {loading ? (
+          <div className="card"><div className="empty-state">Loading incidents...</div></div>
+        ) : incidents.length === 0 ? (
           <div className="card"><div className="empty-state">No incidents match the current filter.</div></div>
         ) : (
           incidents.map((inc) => (

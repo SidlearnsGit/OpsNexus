@@ -4,8 +4,17 @@ export type DeploymentStatus = "healthy" | "degraded" | "deploying" | "failed" |
 export type HealthStatus = "healthy" | "degraded" | "down" | "unknown";
 export type ReleaseStatus = "pending" | "rolling_out" | "deployed" | "failed" | "rolled_back";
 export type RollbackStatus = "pending_approval" | "approved" | "rejected" | "executed";
+export type ExecutionStatus =
+  | "not_started"
+  | "unconfigured"
+  | "dispatched"
+  | "running"
+  | "succeeded"
+  | "failed"
+  | "manual_required";
 export type IncidentSeverity = "critical" | "high" | "medium" | "low";
 export type IncidentStatus = "open" | "investigating" | "mitigated" | "resolved";
+export type AuditResult = "success" | "failure" | "denied";
 
 export interface User {
   id: number;
@@ -45,12 +54,16 @@ export interface Release {
   application_name: string;
   version: string;
   image_ref: string;
+  image_digest?: string;
+  deployment_revision?: string;
   environment: Environment;
   commit_sha: string;
   status: ReleaseStatus;
   notes: string;
   created_by: number | null;
   created_by_name: string | null;
+  approved_by?: number | null;
+  approved_by_name?: string | null;
   created_at: string;
 }
 
@@ -61,8 +74,15 @@ export interface RollbackRequest {
   target_release_id: number;
   target_version: string;
   target_image_ref: string;
+  target_image_digest?: string;
   reason: string;
   status: RollbackStatus;
+  execution_status?: ExecutionStatus;
+  external_run_url?: string;
+  execution_error?: string;
+  execution_note?: string;
+  idempotency_key?: string;
+  executed_at?: string | null;
   requested_by: number | null;
   requested_by_name: string | null;
   approved_by: number | null;
@@ -111,11 +131,13 @@ export interface DashboardSummary {
   applications: Application[];
   kubernetes_connected: boolean;
   kubernetes_mode: string;
+  kubernetes_state?: string;
 }
 
 export interface K8sStatus {
   connected: boolean;
   mode: string;
+  state?: string;
   default_namespace: string;
   server_version: string | null;
   message: string;
@@ -155,4 +177,43 @@ export interface K8sPodMetric {
   pod: string;
   timestamp: string;
   containers: Array<{ name: string; cpu: string; memory: string }>;
+}
+
+export interface AuditLog {
+  id: number;
+  actor_id: number | null;
+  actor_email: string;
+  action: string;
+  resource_type: string;
+  resource_id: string;
+  result: AuditResult;
+  request_id: string;
+  ip_address: string;
+  details: Record<string, unknown> | string;
+  created_at: string;
+}
+
+export interface PipelineRun {
+  id: number;
+  name: string;
+  head_branch: string;
+  head_sha: string;
+  status: string;
+  conclusion: string | null;
+  event: string;
+  html_url: string;
+  created_at: string;
+  updated_at: string;
+  duration_seconds: number | null;
+}
+
+export interface PipelinesResponse {
+  source: "github_live" | "unavailable";
+  configured: boolean;
+  repo: string;
+  page?: number;
+  per_page?: number;
+  total_count: number;
+  message: string;
+  items: PipelineRun[];
 }

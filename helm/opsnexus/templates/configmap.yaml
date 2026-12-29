@@ -6,11 +6,19 @@ metadata:
     {{- include "opsnexus.labels" . | nindent 4 }}
 data:
   OPSNEXUS_ENV: {{ .Values.backend.config.env | quote }}
+  OPSNEXUS_LOG_LEVEL: {{ .Values.backend.config.logLevel | default "INFO" | quote }}
   OPSNEXUS_DB_PATH: {{ .Values.backend.config.dbPath | quote }}
   OPSNEXUS_CORS_ORIGINS: {{ .Values.backend.config.corsOrigins | quote }}
+  OPSNEXUS_TRUSTED_PROXIES: {{ .Values.backend.config.trustedProxies | default "127.0.0.1" | quote }}
   OPSNEXUS_SESSION_TTL_HOURS: {{ .Values.backend.config.sessionTtlHours | quote }}
   OPSNEXUS_COOKIE_SECURE: {{ .Values.backend.config.cookieSecure | quote }}
+  OPSNEXUS_CSRF_ENABLED: {{ .Values.backend.config.csrfEnabled | default "true" | quote }}
+  OPSNEXUS_HSTS_ENABLED: {{ .Values.backend.config.hstsEnabled | default "false" | quote }}
+  OPSNEXUS_REQUIRE_SEPARATE_ROLLBACK_APPROVER: {{ .Values.backend.config.requireSeparateRollbackApprover | default "true" | quote }}
   OPSNEXUS_ALLOW_INITIAL_SETUP: {{ .Values.backend.config.allowInitialSetup | quote }}
   OPSNEXUS_K8S_MODE: {{ .Values.backend.config.k8sMode | quote }}
   OPSNEXUS_K8S_NAMESPACE: {{ .Release.Namespace | quote }}
   OPSNEXUS_K8S_MAX_LOG_LINES: {{ .Values.backend.config.k8sMaxLogLines | quote }}
+  OPSNEXUS_K8S_STATUS_CACHE_TTL_SECONDS: {{ .Values.backend.config.k8sStatusCacheTtlSeconds | default "30" | quote }}
+  OPSNEXUS_GITHUB_REPO: {{ .Values.backend.config.githubRepo | default "SidlearnsGit/OpsNexus" | quote }}
+  OPSNEXUS_GITHUB_ROLLBACK_WORKFLOW: {{ .Values.backend.config.githubRollbackWorkflow | default "rollback.yml" | quote }}

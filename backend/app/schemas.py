@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, field_validator
 DNS_LABEL_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
 APP_NAME_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{1,63}$")
 IMAGE_REF_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._/:@-]{1,254}$")
+DIGEST_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 COMMIT_SHA_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
 
@@ -19,8 +20,12 @@ DeploymentStatus = Literal["healthy", "degraded", "deploying", "failed", "unknow
 HealthStatus = Literal["healthy", "degraded", "down", "unknown"]
 ReleaseStatus = Literal["pending", "rolling_out", "deployed", "failed", "rolled_back"]
 RollbackStatus = Literal["pending_approval", "approved", "rejected", "executed"]
+ExecutionStatus = Literal[
+    "not_started", "unconfigured", "dispatched", "succeeded", "failed"
+]
 IncidentSeverity = Literal["critical", "high", "medium", "low"]
 IncidentStatus = Literal["open", "investigating", "mitigated", "resolved"]
+AuditResult = Literal["success", "failure", "denied"]
 
 
 def validate_dns_label(value: str, field_name: str = "value") -> str:
@@ -39,7 +44,7 @@ def _validate_http_url(value: str) -> str:
     return cleaned
 
 
-# --- Auth ---
+# --- Auth & Users ---
 
 class SetupRequest(BaseModel):
     email: str = Field(..., min_length=5, max_length=254)
@@ -69,6 +74,17 @@ class CreateUserRequest(SetupRequest):
     role: Role = "viewer"
 
 
+class UpdateUserRequest(BaseModel):
+    full_name: str | None = Field(default=None, min_length=2, max_length=120)
+    role: Role | None = None
+    is_active: bool | None = None
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(..., min_length=1, max_length=128)
+    new_password: str = Field(..., min_length=8, max_length=128)
+
+
 class UserResponse(BaseModel):
     id: int
     email: str
@@ -82,11 +98,13 @@ class AuthStatusResponse(BaseModel):
     setup_required: bool
     authenticated: bool
     user: UserResponse | None = None
+    csrf_token: str | None = None
 
 
 class LoginResponse(BaseModel):
     user: UserResponse
     expires_at: str
+    csrf_token: str
 
 
 # --- Applications ---
@@ -142,6 +160,8 @@ class ApplicationUpdate(BaseModel):
     deployment_status: DeploymentStatus | None = None
     health_status: HealthStatus | None = None
     owner_team: str | None = Field(default=None, min_length=1, max_length=64)
+    change_note: str | None = Field(default=None, max_length=500)
+    confirmed: bool = False
 
     @field_validator("namespace")
     @classmethod
@@ -191,10 +211,16 @@ class ReleaseCreate(BaseModel):
     application_id: int = Field(..., ge=1)
     version: str = Field(..., min_length=1, max_length=64)
     image_ref: str = Field(..., min_length=2, max_length=255)
+    image_digest: str = Field(default="", max_length=80)
+    deployment_revision: str = Field(default="", max_length=64)
     environment: Environment
     commit_sha: str = Field(default="", max_length=40)
     status: ReleaseStatus = "pending"
     notes: str = Field(default="", max_length=1000)
+    confirmed: bool = Field(
+        default=False,
+        description="Explicit human confirmation required for production deployed/rolled_back.",
+    )
 
     @field_validator("image_ref")
     @classmethod
@@ -202,6 +228,14 @@ class ReleaseCreate(BaseModel):
         cleaned = v.strip()
         if not IMAGE_REF_RE.match(cleaned):
             raise ValueError("Invalid container image reference")
+        return cleaned
+
+    @field_validator("image_digest")
+    @classmethod
+    def check_digest(cls, v: str) -> str:
+        cleaned = v.strip()
+        if cleaned and not DIGEST_RE.match(cleaned):
+            raise ValueError("image_digest must be a sha256:<64 hex chars> digest")
         return cleaned
 
     @field_validator("commit_sha")
@@ -216,6 +250,7 @@ class ReleaseCreate(BaseModel):
 class ReleaseStatusUpdate(BaseModel):
     status: ReleaseStatus
     notes: str | None = Field(default=None, max_length=1000)
+    deployment_revision: str | None = Field(default=None, max_length=64)
     confirmed: bool = Field(
         default=False,
         description="Explicit human confirmation required for production changes.",
@@ -228,12 +263,16 @@ class ReleaseResponse(BaseModel):
     application_name: str
     version: str
     image_ref: str
+    image_digest: str = ""
+    deployment_revision: str = ""
     environment: Environment
     commit_sha: str
     status: ReleaseStatus
     notes: str
     created_by: int | None
     created_by_name: str | None
+    approved_by: int | None = None
+    approved_by_name: str | None = None
     created_at: str
 
 
@@ -250,6 +289,22 @@ class RollbackDecisionRequest(BaseModel):
         ...,
         description="Explicit human approval confirmation flag.",
     )
+    trigger_gitops: bool = Field(
+        default=True,
+        description="Attempt to dispatch controlled GitOps rollback workflow when configured.",
+    )
+
+
+class RollbackExecutionUpdate(BaseModel):
+    execution_status: Literal["dispatched", "succeeded", "failed"]
+    external_run_id: str = Field(default="", max_length=64)
+    external_run_url: str = Field(default="", max_length=300)
+    execution_error: str = Field(default="", max_length=1000)
+
+    @field_validator("external_run_url")
+    @classmethod
+    def check_url(cls, v: str) -> str:
+        return _validate_http_url(v)
 
 
 class RollbackRequestResponse(BaseModel):
@@ -259,8 +314,14 @@ class RollbackRequestResponse(BaseModel):
     target_release_id: int
     target_version: str
     target_image_ref: str
+    target_image_digest: str = ""
     reason: str
     status: RollbackStatus
+    execution_status: str = "not_started"
+    external_run_id: str = ""
+    external_run_url: str = ""
+    execution_error: str = ""
+    executed_at: str | None = None
     requested_by: int | None
     requested_by_name: str | None
     approved_by: int | None
@@ -318,6 +379,22 @@ class IncidentResponse(BaseModel):
     notes: list[IncidentNoteResponse] = Field(default_factory=list)
 
 
+# --- Audit Logs ---
+
+class AuditLogResponse(BaseModel):
+    id: int
+    actor_id: int | None
+    actor_email: str
+    action: str
+    resource_type: str
+    resource_id: str
+    result: AuditResult
+    details: dict[str, object]
+    request_id: str
+    ip_address: str
+    created_at: str
+
+
 # --- Dashboard ---
 
 class DashboardSummary(BaseModel):
@@ -332,4 +409,5 @@ class DashboardSummary(BaseModel):
     recent_releases: list[ReleaseResponse]
     applications: list[ApplicationResponse]
     kubernetes_connected: bool
+    kubernetes_state: str = "disconnected"
     kubernetes_mode: str

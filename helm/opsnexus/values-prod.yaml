@@ -1,11 +1,19 @@
+# Production values for OpsNexus on K3s.
+# TLS prerequisite: create the TLS secret before installing (do NOT commit private keys):
+#   kubectl -n opsnexus create secret tls opsnexus-tls --cert=opsnexus.crt --key=opsnexus.key
+# See docs/KUBERNETES_DEPLOYMENT.md for local-CA / mkcert / cert-manager setup instructions.
 backend:
   image:
-    tag: "0.1.0"
-    pullPolicy: Always
+    tag: "0.1.0" # Pin immutable commit tag (sha-<7>) or release tag; never use 'latest' in prod.
+    pullPolicy: IfNotPresent
   config:
     env: production
+    logLevel: INFO
     corsOrigins: "https://opsnexus.local"
     cookieSecure: "true"
+    csrfEnabled: "true"
+    hstsEnabled: "true"
+    requireSeparateRollbackApprover: "true"
     allowInitialSetup: "false"
     k8sMode: in_cluster
   persistence:
@@ -21,10 +29,14 @@ backend:
 frontend:
   replicas: 2
   image:
-    tag: "0.1.0"
-    pullPolicy: Always
+    tag: "0.1.0" # Pin immutable commit tag (sha-<7>) or release tag; never use 'latest' in prod.
+    pullPolicy: IfNotPresent
 
 ingress:
   enabled: true
   className: traefik
   host: opsnexus.local
+  tls:
+    - secretName: opsnexus-tls
+      hosts:
+        - opsnexus.local

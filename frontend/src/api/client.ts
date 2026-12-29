@@ -7,10 +7,34 @@ export class ApiError extends Error {
   }
 }
 
+const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+function readCookie(name: string): string {
+  if (typeof document === "undefined") {
+    return "";
+  }
+  const prefix = `${name}=`;
+  for (const part of document.cookie.split(";")) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(prefix)) {
+      return decodeURIComponent(trimmed.slice(prefix.length));
+    }
+  }
+  return "";
+}
+
 export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers);
   if (options.body && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
+  }
+
+  const method = (options.method ?? "GET").toUpperCase();
+  if (UNSAFE_METHODS.has(method) && !headers.has("X-CSRF-Token")) {
+    const csrf = readCookie("opsnexus_csrf");
+    if (csrf) {
+      headers.set("X-CSRF-Token", csrf);
+    }
   }
 
   const response = await fetch(path, {

@@ -1,0 +1,131 @@
+name: OpsNexus Controlled GitOps Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      rollback_id:
+        description: "OpsNexus rollback request ID"
+        required: true
+        type: string
+      application:
+        description: "Application name"
+        required: true
+        type: string
+      environment:
+        description: "Target environment (staging or production)"
+        required: true
+        type: choice
+        options:
+          - development
+          - production
+      target_image_ref:
+        description: "Approved immutable target image reference (must include tag or digest)"
+        required: true
+        type: string
+      target_version:
+        description: "Approved target version"
+        required: true
+        type: string
+      target_digest:
+        description: "Optional immutable sha256 digest"
+        required: false
+        type: string
+      idempotency_key:
+        description: "Unique rollback idempotency key"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: opsnexus-rollback-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  gitops-rollback:
+    name: Validate & Propose GitOps Rollback
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate rollback inputs safely (no shell eval)
+        env:
+          TARGET_IMAGE: ${{ inputs.target_image_ref }}
+          TARGET_DIGEST: ${{ inputs.target_digest }}
+          TARGET_ENV: ${{ inputs.environment }}
+          RB_ID: ${{ inputs.rollback_id }}
+          IDEM_KEY: ${{ inputs.idempotency_key }}
+        run: |
+          if [[ ! "${TARGET_IMAGE}" =~ ^[a-zA-Z0-9._/-]+:[a-zA-Z0-9._-]+(@sha256:[a-f0-9]{64})?$ ]]; then
+            echo "Invalid target_image_ref format." >&2
+            exit 1
+          fi
+          if [[ -n "${TARGET_DIGEST}" && ! "${TARGET_DIGEST}" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+            echo "Invalid target_digest format." >&2
+            exit 1
+          fi
+          if [[ ! "${RB_ID}" =~ ^[0-9]+$ ]]; then
+            echo "rollback_id must be numeric." >&2
+            exit 1
+          fi
+          echo "Validated rollback #${RB_ID} (${IDEM_KEY}) -> ${TARGET_ENV}: ${TARGET_IMAGE}"
+
+      - name: Update Helm values tag for Argo CD reconciliation
+        env:
+          TARGET_IMAGE: ${{ inputs.target_image_ref }}
+          TARGET_ENV: ${{ inputs.environment }}
+        run: |
+          VALUES_FILE="helm/opsnexus/values-dev.yaml"
+          if [[ "${TARGET_ENV}" == "production" ]]; then
+            VALUES_FILE="helm/opsnexus/values-prod.yaml"
+          fi
+          TAG="${TARGET_IMAGE##*:}"
+          TAG="${TAG%%@*}"
+          if [[ "${TAG}" == "latest" ]]; then
+            echo "Refusing rollback to mutable 'latest' tag." >&2
+            exit 1
+          fi
+          python3 - "${VALUES_FILE}" "${TAG}" <<'PY'
+          import pathlib, re, sys
+          path = pathlib.Path(sys.argv[1])
+          tag = sys.argv[2]
+          text = path.read_text(encoding="utf-8")
+          updated = re.sub(r'(tag:\s*")[^"]+(")', rf'\g<1>{tag}\g<2>', text)
+          path.write_text(updated, encoding="utf-8")
+          PY
+          git diff "${VALUES_FILE}"
+
+      - name: Set up Helm & validate rendered manifests
+        uses: azure/setup-helm@v4
+
+      - name: Verify Helm lint & render
+        env:
+          TARGET_ENV: ${{ inputs.environment }}
+        run: |
+          VALUES_FILE="helm/opsnexus/values-dev.yaml"
+          if [[ "${TARGET_ENV}" == "production" ]]; then
+            VALUES_FILE="helm/opsnexus/values-prod.yaml"
+          fi
+          helm lint helm/opsnexus -f helm/opsnexus/values.yaml -f "${VALUES_FILE}"
+          helm template opsnexus helm/opsnexus -f helm/opsnexus/values.yaml -f "${VALUES_FILE}" > /dev/null
+
+      - name: Commit GitOps rollback change ([skip ci])
+        env:
+          RB_ID: ${{ inputs.rollback_id }}
+          APP_NAME: ${{ inputs.application }}
+          TARGET_ENV: ${{ inputs.environment }}
+          TARGET_VERSION: ${{ inputs.target_version }}
+          IDEM_KEY: ${{ inputs.idempotency_key }}
+        run: |
+          if git diff --quiet; then
+            echo "Values already match target tag (idempotent no-op)."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add helm/opsnexus/values-dev.yaml helm/opsnexus/values-prod.yaml
+          git commit -m "revert(gitops): rollback ${APP_NAME} (${TARGET_ENV}) to ${TARGET_VERSION} [rb#${RB_ID} ${IDEM_KEY}] [skip ci]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

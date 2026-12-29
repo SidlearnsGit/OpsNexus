@@ -1,15 +1,19 @@
-# Argo CD Project restriction for OpsNexus (least-privilege destination)
+# Argo CD Project restriction for OpsNexus (least-privilege destinations & resources)
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
   name: opsnexus
   namespace: argocd
 spec:
-  description: OpsNexus GitOps project (demo namespace only)
+  description: OpsNexus GitOps project (restricted namespaces only)
   sourceRepos:
     - https://github.com/SidlearnsGit/OpsNexus
   destinations:
     - namespace: opsnexus
+      server: https://kubernetes.default.svc
+    - namespace: opsnexus-prod
+      server: https://kubernetes.default.svc
+    - namespace: monitoring
       server: https://kubernetes.default.svc
   clusterResourceWhitelist: []
   namespaceResourceWhitelist:
@@ -21,11 +25,19 @@ spec:
       kind: Service
     - group: ""
       kind: ServiceAccount
+    - group: ""
+      kind: Pod
     - group: apps
       kind: Deployment
     - group: networking.k8s.io
       kind: Ingress
+    - group: networking.k8s.io
+      kind: NetworkPolicy
+    - group: policy
+      kind: PodDisruptionBudget
     - group: rbac.authorization.k8s.io
       kind: Role
     - group: rbac.authorization.k8s.io
       kind: RoleBinding
+    - group: monitoring.coreos.com
+      kind: ServiceMonitor

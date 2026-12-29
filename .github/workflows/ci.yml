@@ -19,9 +19,14 @@ env:
   REGISTRY: docker.io
   DOCKERHUB_OWNER: vensid007
 
+# Security note:
+# Pin all `uses:` actions to verified 40-char commit SHAs before production use
+# (e.g., via Dependabot or `pin-github-action`). Tags are retained here because
+# offline editing cannot verify upstream commit SHAs.
+
 jobs:
   backend-ci:
-    name: Backend Lint, Test & Audit
+    name: Backend Lint, Test, SAST & Audit
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -38,19 +43,22 @@ jobs:
           cache-dependency-path: backend/requirements-dev.txt
 
       - name: Install dependencies
-        run: pip install -r requirements-dev.txt pip-audit
+        run: pip install -r requirements-dev.txt pytest-cov pip-audit bandit
 
       - name: Lint with ruff
         run: ruff check .
 
-      - name: Run unit tests
-        run: pytest tests
+      - name: Run unit & regression tests with coverage
+        run: pytest tests --cov=app --cov-report=term-missing --cov-fail-under=75
+
+      - name: Static security scan (Bandit)
+        run: bandit -r app -ll -q
 
       - name: Scan Python dependencies (pip-audit)
         run: pip-audit -r requirements.txt
 
   frontend-ci:
-    name: Frontend Lint, Test & Build
+    name: Frontend Lint, Test, Build & Audit
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -82,16 +90,31 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
 
   validate-manifests:
-    name: Validate Helm & YAML
+    name: Validate Dockerfiles, Shell, Helm & YAML
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Lint Dockerfiles with Hadolint
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: backend/Dockerfile
+          failure-threshold: warning
+
+      - name: Lint frontend Dockerfile with Hadolint
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: frontend/Dockerfile
+          failure-threshold: warning
+
+      - name: Lint shell scripts with ShellCheck
+        run: shellcheck -S warning scripts/*.sh
+
       - name: Set up Helm
         uses: azure/setup-helm@v4
 
-      - name: Lint Helm chart
+      - name: Lint Helm chart (schema validated)
         run: helm lint helm/opsnexus
 
       - name: Validate YAML & Grafana JSON configs
@@ -102,16 +125,21 @@ jobs:
           for f in [
               'docker-compose.yml',
               '.github/workflows/ci.yml',
+              '.github/workflows/rollback.yml',
               'k8s/all-in-one.yaml',
               'k8s/secret.example.yaml',
               'argocd/application.yaml',
+              'argocd/application-prod.yaml',
               'argocd/appproject.yaml',
               'monitoring/prometheus/prometheus.yml',
               'monitoring/prometheus/alert_rules.yml',
+              'monitoring/alertmanager/alertmanager.yml',
+              'monitoring/k3s/kube-prometheus-values.yaml',
               'monitoring/grafana/provisioning/datasources/prometheus.yml',
               'monitoring/grafana/provisioning/dashboards/dashboards.yml',
           ]:
               list(yaml.safe_load_all(pathlib.Path(f).read_text(encoding='utf-8')))
+          json.loads(pathlib.Path('helm/opsnexus/values.schema.json').read_text(encoding='utf-8'))
           json.loads(pathlib.Path('monitoring/grafana/dashboards/opsnexus-overview.json').read_text(encoding='utf-8'))
           print('All YAML/JSON manifests validated.')
           "
@@ -122,9 +150,11 @@ jobs:
           helm template opsnexus helm/opsnexus -f helm/opsnexus/values-prod.yaml > /dev/null
 
   build-scan-publish:
-    name: Build, Scan & Publish Images (Docker Hub)
+    name: Build Once, Scan, SBOM & Publish (Docker Hub)
     needs: [backend-ci, frontend-ci, validate-manifests]
     runs-on: ubuntu-latest
+    outputs:
+      short_sha: ${{ steps.meta_image.outputs.short_sha }}
     strategy:
       matrix:
         include:
@@ -141,7 +171,7 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Prepare image name
+      - name: Prepare immutable image tag
         id: meta_image
         env:
           COMMIT_SHA: ${{ github.sha }}
@@ -150,50 +180,90 @@ jobs:
           SHORT_SHA="${COMMIT_SHA:0:7}"
           echo "image=${REGISTRY}/${DOCKERHUB_OWNER}/opsnexus-${IMAGE_SUFFIX}" >> "$GITHUB_OUTPUT"
           echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "immutable_tag=sha-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
 
-      - name: Extract Docker metadata
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ steps.meta_image.outputs.image }}
-          tags: |
-            type=sha,prefix=sha-
-            type=ref,event=tag
-            type=raw,value=latest,enable={{is_default_branch}}
-
-      - name: Build image locally for scanning
+      - name: Build single immutable artifact (saved for scan + push)
         uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.context }}
           load: true
           push: false
-          tags: ${{ steps.meta_image.outputs.image }}:scan-${{ steps.meta_image.outputs.short_sha }}
+          tags: ${{ steps.meta_image.outputs.image }}:${{ steps.meta_image.outputs.immutable_tag }}
           cache-from: type=gha,scope=${{ matrix.component }}
           cache-to: type=gha,mode=max,scope=${{ matrix.component }}
 
-      - name: Scan image with Trivy (HIGH/CRITICAL)
+      - name: Scan exact built image with Trivy (HIGH/CRITICAL)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          image-ref: ${{ steps.meta_image.outputs.image }}:scan-${{ steps.meta_image.outputs.short_sha }}
+          image-ref: ${{ steps.meta_image.outputs.image }}:${{ steps.meta_image.outputs.immutable_tag }}
           format: table
           exit-code: "1"
           ignore-unfixed: true
           vuln-type: os,library
           severity: CRITICAL,HIGH
 
+      - name: Generate CycloneDX SBOM (Syft)
+        uses: anchore/sbom-action@v0
+        with:
+          image: ${{ steps.meta_image.outputs.image }}:${{ steps.meta_image.outputs.immutable_tag }}
+          format: cyclonedx-json
+          output-file: sbom-${{ matrix.component }}.cdx.json
+          upload-artifact: true
+
       - name: Log in to Docker Hub
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && github.event_name != 'pull_request'
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Push versioned image to Docker Hub
+      - name: Push exact scanned image (immutable sha tag + digest)
         if: github.event_name == 'push'
-        uses: docker/build-push-action@v6
+        env:
+          IMAGE: ${{ steps.meta_image.outputs.image }}
+          IMMUTABLE_TAG: ${{ steps.meta_image.outputs.immutable_tag }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          docker push "${IMAGE}:${IMMUTABLE_TAG}"
+          DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' "${IMAGE}:${IMMUTABLE_TAG}" || true)
+          echo "Published ${IMAGE}:${IMMUTABLE_TAG} (${DIGEST})" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "${REF_TYPE}" == "tag" ]]; then
+            docker tag "${IMAGE}:${IMMUTABLE_TAG}" "${IMAGE}:${REF_NAME}"
+            docker push "${IMAGE}:${REF_NAME}"
+          fi
+
+  promote-gitops-dev:
+    name: Promote Immutable Tag to GitOps Dev Values
+    needs: [build-scan-publish]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main') && !contains(github.event.head_commit.message, '[skip ci]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
         with:
-          context: ${{ matrix.context }}
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=${{ matrix.component }}
+          ref: ${{ github.ref_name }}
+
+      - name: Update helm/opsnexus/values-dev.yaml to immutable commit tag
+        env:
+          SHORT_SHA: ${{ needs.build-scan-publish.outputs.short_sha }}
+        run: |
+          sed -i -E "s|(tag: \")[^\"]+(\")|\1sha-${SHORT_SHA}\2|g" helm/opsnexus/values-dev.yaml
+          git diff helm/opsnexus/values-dev.yaml
+
+      - name: Commit GitOps promotion (with [skip ci] loop guard)
+        env:
+          SHORT_SHA: ${{ needs.build-scan-publish.outputs.short_sha }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          if git diff --quiet helm/opsnexus/values-dev.yaml; then
+            echo "No GitOps tag change required."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add helm/opsnexus/values-dev.yaml
+          git commit -m "chore(gitops): promote dev images to sha-${SHORT_SHA} [skip ci]"
+          git push origin "HEAD:${BRANCH}"

@@ -1,4 +1,4 @@
-import { Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { apiRequest, ApiError } from "../api/client";
 import { StatusBadge } from "../components/StatusBadge";
@@ -8,9 +8,14 @@ import type { Application, DeploymentStatus, Environment, HealthStatus } from ".
 export function ApplicationsPage() {
   const { canWrite } = useAuth();
   const [apps, setApps] = useState<Application[]>([]);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
+
+  const [envFilter, setEnvFilter] = useState<"" | Environment>("");
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<"name_asc" | "name_desc" | "updated_desc">("name_asc");
 
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -24,18 +29,81 @@ export function ApplicationsPage() {
   const [deploymentStatus, setDeploymentStatus] = useState<DeploymentStatus>("unknown");
   const [healthStatus, setHealthStatus] = useState<HealthStatus>("unknown");
 
+  const [editing, setEditing] = useState<Application | null>(null);
+  const [editVersion, setEditVersion] = useState("");
+  const [editImage, setEditImage] = useState("");
+  const [editDeployStatus, setEditDeployStatus] = useState<DeploymentStatus>("unknown");
+  const [editHealthStatus, setEditHealthStatus] = useState<HealthStatus>("unknown");
+  const [editDescription, setEditDescription] = useState("");
+  const [editTeam, setEditTeam] = useState("");
+  const [editNote, setEditNote] = useState("");
+  const [editConfirmed, setEditConfirmed] = useState(false);
+
   const load = useCallback(async () => {
+    setLoading(true);
     try {
-      const list = await apiRequest<Application[]>("/api/v1/applications");
+      const params = new URLSearchParams({ sort, limit: "100" });
+      if (envFilter) {
+        params.set("environment", envFilter);
+      }
+      if (search.trim()) {
+        params.set("search", search.trim());
+      }
+      const list = await apiRequest<Application[]>(`/api/v1/applications?${params}`);
       setApps(list);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to load applications");
+    } finally {
+      setLoading(false);
     }
-  }, []);
+  }, [envFilter, search, sort]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  const startEdit = (app: Application) => {
+    setEditing(app);
+    setEditVersion(app.current_version);
+    setEditImage(app.image_ref);
+    setEditDeployStatus(app.deployment_status);
+    setEditHealthStatus(app.health_status);
+    setEditDescription(app.description);
+    setEditTeam(app.owner_team);
+    setEditNote("");
+    setEditConfirmed(false);
+    setError(null);
+    setNotice(null);
+  };
+
+  const handleSaveEdit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editing) {
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    try {
+      await apiRequest<Application>(`/api/v1/applications/${editing.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          current_version: editVersion,
+          image_ref: editImage,
+          deployment_status: editDeployStatus,
+          health_status: editHealthStatus,
+          description: editDescription,
+          owner_team: editTeam,
+          change_note: editNote,
+          confirmed: editConfirmed,
+        }),
+      });
+      setNotice(`Updated ${editing.name}.`);
+      setEditing(null);
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to update application");
+    }
+  };
 
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
@@ -85,6 +153,11 @@ export function ApplicationsPage() {
     }
   };
 
+  const editProdVersionChanged =
+    editing !== null &&
+    editing.environment === "production" &&
+    (editVersion !== editing.current_version || editImage !== editing.image_ref);
+
   return (
     <div>
       <div className="page-header">
@@ -102,6 +175,71 @@ export function ApplicationsPage() {
 
       {error && <div className="alert alert-err" role="alert">{error}</div>}
       {notice && <div className="alert alert-ok">{notice}</div>}
+
+      {editing && canWrite && (
+        <div className="card" style={{ marginBottom: "1rem" }}>
+          <div className="inline-actions" style={{ justifyContent: "space-between", marginBottom: "0.75rem" }}>
+            <h2 className="card-title" style={{ margin: 0 }}>Edit {editing.name}</h2>
+            <button className="btn btn-sm" type="button" onClick={() => setEditing(null)}>Close</button>
+          </div>
+          <form onSubmit={(e) => void handleSaveEdit(e)}>
+            <div className="form-grid">
+              <div className="field">
+                <label htmlFor="edit-ver">Current Version</label>
+                <input id="edit-ver" required value={editVersion} onChange={(e) => setEditVersion(e.target.value)} />
+              </div>
+              <div className="field">
+                <label htmlFor="edit-img">Container Image</label>
+                <input id="edit-img" required value={editImage} onChange={(e) => setEditImage(e.target.value)} />
+              </div>
+              <div className="field">
+                <label htmlFor="edit-deploy">Deployment Status</label>
+                <select id="edit-deploy" value={editDeployStatus} onChange={(e) => setEditDeployStatus(e.target.value as DeploymentStatus)}>
+                  <option value="unknown">unknown</option>
+                  <option value="healthy">healthy</option>
+                  <option value="deploying">deploying</option>
+                  <option value="degraded">degraded</option>
+                  <option value="failed">failed</option>
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="edit-health">Health Status</label>
+                <select id="edit-health" value={editHealthStatus} onChange={(e) => setEditHealthStatus(e.target.value as HealthStatus)}>
+                  <option value="unknown">unknown</option>
+                  <option value="healthy">healthy</option>
+                  <option value="degraded">degraded</option>
+                  <option value="down">down</option>
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="edit-team">Owner Team</label>
+                <input id="edit-team" required value={editTeam} onChange={(e) => setEditTeam(e.target.value)} />
+              </div>
+              <div className="field">
+                <label htmlFor="edit-note">Change Note</label>
+                <input id="edit-note" value={editNote} onChange={(e) => setEditNote(e.target.value)} placeholder="Audit reason for update" />
+              </div>
+            </div>
+            <div className="field" style={{ marginTop: "0.75rem" }}>
+              <label htmlFor="edit-desc">Description</label>
+              <textarea id="edit-desc" rows={2} value={editDescription} onChange={(e) => setEditDescription(e.target.value)} />
+            </div>
+            {editProdVersionChanged && (
+              <label className="checkbox-row" style={{ marginTop: "0.75rem" }}>
+                <input
+                  type="checkbox"
+                  checked={editConfirmed}
+                  onChange={(e) => setEditConfirmed(e.target.checked)}
+                />
+                <span>I confirm changing production version/image metadata directly.</span>
+              </label>
+            )}
+            <div style={{ marginTop: "0.95rem" }}>
+              <button className="btn btn-primary" type="submit">Save Changes</button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {showForm && canWrite && (
         <div className="card" style={{ marginBottom: "1rem" }}>
@@ -176,7 +314,40 @@ export function ApplicationsPage() {
       )}
 
       <div className="card">
-        {apps.length === 0 ? (
+        <div className="inline-actions" style={{ justifyContent: "space-between", marginBottom: "0.75rem", flexWrap: "wrap" }}>
+          <h2 className="card-title" style={{ margin: 0 }}>Registered Services</h2>
+          <div className="inline-actions">
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search name / team"
+              aria-label="Search applications"
+              style={{ width: "170px" }}
+            />
+            <select
+              value={envFilter}
+              onChange={(e) => setEnvFilter(e.target.value as "" | Environment)}
+              aria-label="Filter applications by environment"
+            >
+              <option value="">All envs</option>
+              <option value="development">development</option>
+              <option value="staging">staging</option>
+              <option value="production">production</option>
+            </select>
+            <select
+              value={sort}
+              onChange={(e) => setSort(e.target.value as "name_asc" | "name_desc" | "updated_desc")}
+              aria-label="Sort applications"
+            >
+              <option value="name_asc">Name A-Z</option>
+              <option value="name_desc">Name Z-A</option>
+              <option value="updated_desc">Recently Updated</option>
+            </select>
+          </div>
+        </div>
+        {loading ? (
+          <div className="empty-state">Loading applications...</div>
+        ) : apps.length === 0 ? (
           <div className="empty-state">No applications registered yet.</div>
         ) : (
           <div className="table-wrap">
@@ -210,14 +381,24 @@ export function ApplicationsPage() {
                     <td>{app.owner_team}</td>
                     {canWrite && (
                       <td>
-                        <button
-                          className="btn btn-danger btn-sm"
-                          type="button"
-                          onClick={() => void handleDelete(app)}
-                          aria-label={`Delete ${app.name}`}
-                        >
-                          <Trash2 size={14} />
-                        </button>
+                        <div className="inline-actions">
+                          <button
+                            className="btn btn-sm"
+                            type="button"
+                            onClick={() => startEdit(app)}
+                            aria-label={`Edit ${app.name}`}
+                          >
+                            <Pencil size={14} />
+                          </button>
+                          <button
+                            className="btn btn-danger btn-sm"
+                            type="button"
+                            onClick={() => void handleDelete(app)}
+                            aria-label={`Delete ${app.name}`}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
                       </td>
                     )}
                   </tr>

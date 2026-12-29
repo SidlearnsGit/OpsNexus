@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "opsnexus.fullname" . }}-health-test
+  labels:
+    {{- include "opsnexus.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    runAsGroup: 65534
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: probe
+      image: curlimages/curl:8.11.1
+      command:
+        - sh
+        - -ec
+        - |
+          curl -sf "http://{{ include "opsnexus.fullname" . }}-backend:{{ .Values.backend.service.port }}/health/ready"
+          curl -sf "http://{{ include "opsnexus.fullname" . }}-frontend:{{ .Values.frontend.service.port }}/nginx-health"
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
