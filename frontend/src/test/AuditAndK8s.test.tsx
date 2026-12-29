@@ -45,7 +45,7 @@ describe("AuditPage & KubernetesPage", () => {
               result: "success",
               request_id: "req-abc123",
               ip_address: "127.0.0.1",
-              details: '{"target_version":"1.0.0"}',
+              details: { target_version: "1.0.0" },
               created_at: "2026-12-29T10:00:00Z",
             },
           ]),

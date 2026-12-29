@@ -189,7 +189,7 @@ export interface AuditLog {
   result: AuditResult;
   request_id: string;
   ip_address: string;
-  details: string;
+  details: Record<string, unknown> | string;
   created_at: string;
 }
 

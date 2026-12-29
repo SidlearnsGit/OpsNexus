@@ -6,6 +6,17 @@ import type { AuditLog, AuditResult } from "../types";
 
 const PAGE_SIZE = 25;
 
+function formatDetails(details: AuditLog["details"]): string {
+  if (typeof details === "string") {
+    return details;
+  }
+  try {
+    return JSON.stringify(details);
+  } catch {
+    return String(details);
+  }
+}
+
 export function AuditPage() {
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [actionFilter, setActionFilter] = useState("");
@@ -135,19 +146,11 @@ export function AuditPage() {
                       <td className="mono">{entry.action}</td>
                       <td className="mono">{entry.resource_type}:{entry.resource_id || "-"}</td>
                       <td>
-                        <StatusBadge
-                          value={
-                            entry.result === "success"
-                              ? "healthy"
-                              : entry.result === "denied"
-                                ? "degraded"
-                                : "failed"
-                          }
-                        />
+                        <StatusBadge value={entry.result} />
                       </td>
                       <td className="mono">{entry.request_id || "-"}</td>
                       <td className="mono" style={{ maxWidth: "260px", overflow: "hidden", textOverflow: "ellipsis" }}>
-                        {entry.details}
+                        {formatDetails(entry.details)}
                       </td>
                     </tr>
                   ))}

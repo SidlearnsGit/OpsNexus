@@ -242,7 +242,7 @@ export function UsersPage() {
                             </select>
                           </td>
                           <td>
-                            <StatusBadge value={u.is_active ? "healthy" : "failed"} />
+                            <StatusBadge value={u.is_active ? "active" : "inactive"} />
                           </td>
                           <td>
                             <button
