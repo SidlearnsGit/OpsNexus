@@ -35,8 +35,14 @@ export function LoginPage() {
 
   return (
     <div className="auth-screen">
+      <div className="auth-bg-layer" aria-hidden="true" />
+      <div className="auth-overlay" aria-hidden="true" />
       <div className="auth-card">
-        <div className="brand" style={{ padding: 0, marginBottom: "1.4rem" }}>
+        <div className="auth-pill">
+          <span className="auth-pill-dot" aria-hidden="true" />
+          <span>Cloud-Native DevOps Platform</span>
+        </div>
+        <div className="brand" style={{ padding: 0, marginBottom: "1.35rem" }}>
           <div className="brand-mark">
             <Activity size={18} />
           </div>
