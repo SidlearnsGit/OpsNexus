@@ -411,7 +411,11 @@ def update_user(
             values.append(1 if updates["is_active"] else 0)
         values.append(user_id)
 
-        query = f"UPDATE users SET {', '.join(assignments)} WHERE id = ?"  # noqa: S608
+        # Column assignments are hardcoded literals; all values are bound with ?.
+        query = (
+            f"UPDATE users SET {', '.join(assignments)} "  # noqa: S608  # nosec B608
+            "WHERE id = ?"
+        )
         conn.execute(query, tuple(values))
         if updates.get("is_active") is False:
             conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))

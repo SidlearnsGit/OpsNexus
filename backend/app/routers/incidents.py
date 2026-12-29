@@ -234,7 +234,11 @@ def update_incident(
         values.append(now)
         values.append(incident_id)
 
-        query = f"UPDATE incidents SET {', '.join(assignments)} WHERE id = ?"  # noqa: S608
+        # Column names are restricted to static allowlist; all values are bound with ?.
+        query = (
+            f"UPDATE incidents SET {', '.join(assignments)} "  # noqa: S608  # nosec B608
+            "WHERE id = ?"
+        )
         conn.execute(query, tuple(values))
         row = conn.execute(
             f"{INCIDENT_SELECT} WHERE i.id = ?",  # noqa: S608

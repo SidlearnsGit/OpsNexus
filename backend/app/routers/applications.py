@@ -74,7 +74,11 @@ def list_applications(
     params.extend([limit, offset])
 
     with get_connection(settings.db_path) as conn:
-        query = f"SELECT * FROM applications {where} ORDER BY {order_by} LIMIT ? OFFSET ?"  # noqa: S608
+        # Column names/sort clause come strictly from static allowlists; values are parameterized.
+        query = (
+            f"SELECT * FROM applications {where} "  # noqa: S608  # nosec B608
+            f"ORDER BY {order_by} LIMIT ? OFFSET ?"
+        )
         rows = conn.execute(query, tuple(params)).fetchall()
     return [row_to_application(r) for r in rows]
 
@@ -229,7 +233,11 @@ def update_application(
         values.append(now)
         values.append(application_id)
 
-        query = f"UPDATE applications SET {', '.join(assignments)} WHERE id = ?"  # noqa: S608
+        # Column names are restricted to allowed_columns; all values are parameterized.
+        query = (
+            f"UPDATE applications SET {', '.join(assignments)} "  # noqa: S608  # nosec B608
+            "WHERE id = ?"
+        )
         conn.execute(query, tuple(values))
         row = conn.execute("SELECT * FROM applications WHERE id = ?", (application_id,)).fetchone()
         record_audit_event(

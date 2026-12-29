@@ -46,7 +46,11 @@ def list_audit_logs(
     params.extend([limit, offset])
 
     with get_connection(settings.db_path) as conn:
-        query = f"SELECT * FROM audit_logs {where} ORDER BY id DESC LIMIT ? OFFSET ?"  # noqa: S608
+        # WHERE clauses are static literals; all values are bound with ?.
+        query = (
+            f"SELECT * FROM audit_logs {where} "  # noqa: S608  # nosec B608
+            "ORDER BY id DESC LIMIT ? OFFSET ?"
+        )
         rows = conn.execute(query, tuple(params)).fetchall()
 
     items: list[AuditLogResponse] = []
