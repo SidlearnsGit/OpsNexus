@@ -470,32 +470,66 @@ textarea:focus {
 }
 
 /* =========================================================
-   Landing / Login Screen — Dynamic Aurora Background
+   Landing / Login Screen — Dynamic Aurora + Backlit Halo
    ========================================================= */
 
 @keyframes loginAuroraDrift {
   0% {
-    transform: scale(1.04) translate3d(-1.2%, -0.8%, 0);
-    filter: saturate(1.08) brightness(0.95);
+    transform: scale(1.03) translate3d(-1.6%, -0.9%, 0);
+    filter: saturate(1.14) brightness(0.94) contrast(1.05);
   }
   50% {
-    transform: scale(1.11) translate3d(1.2%, 0.6%, 0);
-    filter: saturate(1.18) brightness(1.03);
+    transform: scale(1.11) translate3d(1.6%, 0.8%, 0);
+    filter: saturate(1.22) brightness(1.02) contrast(1.07);
   }
   100% {
-    transform: scale(1.06) translate3d(-0.6%, 1%, 0);
-    filter: saturate(1.1) brightness(0.97);
+    transform: scale(1.06) translate3d(-0.8%, 1%, 0);
+    filter: saturate(1.16) brightness(0.96) contrast(1.05);
+  }
+}
+
+@keyframes cardGlowBreathe {
+  0%, 100% {
+    opacity: 0.45;
+    transform: translate(-50%, -50%) scale(0.95);
+  }
+  50% {
+    opacity: 0.92;
+    transform: translate(-50%, -50%) scale(1.09);
+  }
+}
+
+@keyframes haloSway {
+  0% {
+    transform: translate(-56%, -50%);
+  }
+  50% {
+    transform: translate(-44%, -50%);
+  }
+  100% {
+    transform: translate(-56%, -50%);
+  }
+}
+
+@keyframes haloBreatheAlt {
+  0%, 100% {
+    opacity: 0.2;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 0.52;
+    transform: scale(1.08);
   }
 }
 
 @keyframes subtlePulse {
   0%, 100% {
     opacity: 0.95;
-    box-shadow: 0 0 0 0 rgba(45, 212, 191, 0.5);
+    box-shadow: 0 0 0 0 rgba(46, 230, 197, 0.52);
   }
   50% {
     opacity: 1;
-    box-shadow: 0 0 0 6px rgba(45, 212, 191, 0);
+    box-shadow: 0 0 0 6px rgba(46, 230, 197, 0);
   }
 }
 
@@ -505,69 +539,191 @@ textarea:focus {
   display: grid;
   place-items: center;
   padding: 1.5rem;
+  background: #040b16;
   overflow: hidden;
   isolation: isolate;
 }
 
 .auth-bg-layer {
   position: fixed;
-  inset: -4%;
-  z-index: -2;
+  inset: -6%;
+  z-index: -3;
   background-image: url("./assets/login-bg.jpg");
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
   will-change: transform, filter;
-  animation: loginAuroraDrift 26s ease-in-out infinite alternate;
+  animation: loginAuroraDrift 50s ease-in-out infinite alternate;
 }
 
+/* Light neutral veil — zero corner glows, preserving luminous aurora ribbons */
 .auth-overlay {
   position: fixed;
   inset: 0;
-  z-index: -1;
-  background:
-    radial-gradient(circle at center, rgba(4, 12, 24, 0.34) 0%, rgba(4, 10, 22, 0.58) 72%, rgba(2, 6, 15, 0.78) 100%);
+  z-index: -2;
+  background: rgba(2, 8, 18, 0.28);
   pointer-events: none;
 }
 
-.auth-card {
+.auth-card-wrap {
+  position: relative;
   width: 100%;
-  max-width: 430px;
-  background: rgba(6, 16, 30, 0.66);
-  backdrop-filter: blur(20px) saturate(140%);
-  -webkit-backdrop-filter: blur(20px) saturate(140%);
-  border: 1px solid rgba(148, 210, 246, 0.24);
+  max-width: 416px;
+  display: grid;
+  place-items: center;
+}
+
+/* Primary soft teal & cyan halo directly behind the card (~10s swell & fade) */
+.auth-card-glow {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 500px;
+  height: 540px;
+  z-index: -1;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(46, 230, 197, 0.34) 0%,
+    rgba(59, 200, 245, 0.22) 38%,
+    rgba(14, 116, 144, 0.08) 62%,
+    transparent 76%
+  );
+  filter: blur(54px);
+  will-change: transform, opacity;
+  animation: cardGlowBreathe 10s ease-in-out infinite;
+}
+
+/* Secondary fainter cyan halo: sways with 50s drift & breathes out of step (13s) */
+.auth-card-glow-track {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 560px;
+  height: 440px;
+  z-index: -1;
+  pointer-events: none;
+  will-change: transform;
+  animation: haloSway 50s ease-in-out infinite;
+}
+
+.auth-card-glow--secondary {
+  position: relative;
+  top: auto;
+  left: auto;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(56, 189, 248, 0.3) 0%,
+    rgba(34, 211, 238, 0.14) 44%,
+    transparent 72%
+  );
+  filter: blur(70px);
+  animation: haloBreatheAlt 13s ease-in-out infinite;
+  animation-delay: -6.5s;
+}
+
+.auth-card {
+  position: relative;
+  width: 100%;
+  background: rgba(6, 15, 29, 0.78);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  border: 1px solid rgba(116, 190, 224, 0.18);
   border-radius: 16px;
-  padding: 2.15rem;
-  box-shadow: var(--shadow-glass);
+  padding: 2.25rem 2rem;
+  box-shadow: 0 24px 64px rgba(1, 6, 15, 0.62), inset 0 1px 0 rgba(210, 238, 255, 0.08);
+}
+
+.auth-card input {
+  background: rgba(4, 12, 24, 0.78);
+  border: 1px solid rgba(148, 196, 228, 0.18);
+  padding: 0.62rem 0.82rem;
+}
+
+.auth-card input::placeholder {
+  color: #7c93ad;
+}
+
+.auth-card .btn-primary {
+  background: linear-gradient(90deg, #2ee6c5 0%, #3bc8f5 100%);
+  border: none;
+  color: #041422;
+  font-weight: 600;
+  padding: 0.68rem 1rem;
+  box-shadow: 0 8px 24px rgba(46, 230, 197, 0.24);
+}
+
+.auth-card .btn-primary:hover:not(:disabled) {
+  background: linear-gradient(90deg, #5ff0d5 0%, #63d4f8 100%);
+}
+
+.auth-motion-toggle {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.44rem 0.84rem;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 202, 238, 0.2);
+  background: rgba(6, 15, 29, 0.64);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #cfe3f7;
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+
+.auth-motion-toggle:hover {
+  border-color: var(--border-strong);
+  background: rgba(12, 30, 52, 0.78);
+  color: #f4f9ff;
+}
+
+.auth-screen--paused .auth-bg-layer,
+.auth-screen--paused .auth-card-glow,
+.auth-screen--paused .auth-card-glow-track,
+.auth-screen--paused .auth-card-glow--secondary,
+.auth-screen--paused .auth-pill-dot {
+  animation-play-state: paused;
 }
 
 .auth-pill {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.24rem 0.72rem;
+  padding: 0.26rem 0.74rem;
   border-radius: 999px;
-  background: rgba(45, 212, 191, 0.12);
-  border: 1px solid rgba(45, 212, 191, 0.32);
-  color: #99f6e4;
-  font-size: 0.72rem;
+  background: rgba(15, 58, 66, 0.48);
+  border: 1px solid rgba(46, 230, 197, 0.28);
+  color: #7eece0;
+  font-size: 0.7rem;
   font-weight: 600;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.055em;
   text-transform: uppercase;
-  margin-bottom: 1.15rem;
+  margin-bottom: 1.25rem;
 }
 
 .auth-pill-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--accent-teal);
+  background: #2ee6c5;
   animation: subtlePulse 2.4s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .auth-bg-layer,
+  .auth-card-glow,
+  .auth-card-glow-track,
+  .auth-card-glow--secondary,
   .auth-pill-dot {
     animation: none;
   }

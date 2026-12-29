@@ -1,8 +1,15 @@
-import { Activity } from "lucide-react";
+import { Activity, Pause, Play } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Navigate } from "react-router-dom";
 import { ApiError } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+
+function getInitialReducedMotion(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
 
 export function LoginPage() {
   const { user, setupRequired, loading, login, setup } = useAuth();
@@ -11,6 +18,7 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [motionPaused, setMotionPaused] = useState<boolean>(getInitialReducedMotion);
 
   if (!loading && user) {
     return <Navigate to="/" replace />;
@@ -34,10 +42,15 @@ export function LoginPage() {
   };
 
   return (
-    <div className="auth-screen">
+    <div className={`auth-screen ${motionPaused ? "auth-screen--paused" : ""}`}>
       <div className="auth-bg-layer" aria-hidden="true" />
       <div className="auth-overlay" aria-hidden="true" />
-      <div className="auth-card">
+      <div className="auth-card-wrap">
+        <div className="auth-card-glow" aria-hidden="true" />
+        <div className="auth-card-glow-track" aria-hidden="true">
+          <div className="auth-card-glow auth-card-glow--secondary" />
+        </div>
+        <div className="auth-card">
         <div className="auth-pill">
           <span className="auth-pill-dot" aria-hidden="true" />
           <span>Cloud-Native DevOps Platform</span>
@@ -118,7 +131,19 @@ export function LoginPage() {
                 : "Sign In"}
           </button>
         </form>
+        </div>
       </div>
+
+      <button
+        type="button"
+        className="auth-motion-toggle"
+        aria-label={motionPaused ? "Play background motion" : "Pause background motion"}
+        aria-pressed={motionPaused}
+        onClick={() => setMotionPaused((prev) => !prev)}
+      >
+        {motionPaused ? <Play size={13} /> : <Pause size={13} />}
+        <span>{motionPaused ? "Play" : "Pause"}</span>
+      </button>
     </div>
   );
 }
