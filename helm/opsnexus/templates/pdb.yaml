@@ -1,0 +1,14 @@
+{{- if gt (int .Values.frontend.replicas) 1 }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "opsnexus.fullname" . }}-frontend
+  labels:
+    {{- include "opsnexus.labels" . | nindent 4 }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opsnexus-frontend
+      app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end }}

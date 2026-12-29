@@ -2,12 +2,22 @@
 
 from __future__ import annotations
 
-from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, Counter, Gauge, Histogram
+from prometheus_client import (
+    CONTENT_TYPE_LATEST,
+    CollectorRegistry,
+    Counter,
+    Gauge,
+    GCCollector,
+    Histogram,
+    ProcessCollector,
+)
 from prometheus_client import generate_latest as prom_generate_latest
 
-from app.db import get_connection
+from app.db import check_db_ready, get_connection, get_schema_version
 
 REGISTRY = CollectorRegistry()
+ProcessCollector(registry=REGISTRY)
+GCCollector(registry=REGISTRY)
 
 HTTP_REQUESTS_TOTAL = Counter(
     "opsnexus_http_requests_total",
@@ -50,6 +60,18 @@ K8S_CONNECTED_GAUGE = Gauge(
     registry=REGISTRY,
 )
 
+DB_READY_GAUGE = Gauge(
+    "opsnexus_database_ready",
+    "Whether SQLite database responds to SELECT 1 (1=yes, 0=no)",
+    registry=REGISTRY,
+)
+
+DB_SCHEMA_VERSION_GAUGE = Gauge(
+    "opsnexus_database_schema_version",
+    "Current applied SQLite migration version",
+    registry=REGISTRY,
+)
+
 
 def refresh_state_metrics(db_path: str, k8s_connected: bool) -> None:
     """Refresh database-derived gauges before serving /metrics."""
@@ -58,25 +80,33 @@ def refresh_state_metrics(db_path: str, k8s_connected: bool) -> None:
     for sev in ("critical", "high", "medium", "low"):
         OPEN_INCIDENTS_GAUGE.labels(severity=sev).set(0)
 
-    with get_connection(db_path) as conn:
-        for row in conn.execute(
-            "SELECT deployment_status, COUNT(*) AS cnt FROM applications GROUP BY deployment_status"
-        ):
-            APPLICATIONS_GAUGE.labels(status=row["deployment_status"]).set(row["cnt"])
+    db_ok = check_db_ready(db_path)
+    DB_READY_GAUGE.set(1 if db_ok else 0)
+    DB_SCHEMA_VERSION_GAUGE.set(get_schema_version(db_path) if db_ok else 0)
 
-        for row in conn.execute(
-            """
-            SELECT severity, COUNT(*) AS cnt FROM incidents
-            WHERE status != 'resolved'
-            GROUP BY severity
-            """
-        ):
-            OPEN_INCIDENTS_GAUGE.labels(severity=row["severity"]).set(row["cnt"])
+    if db_ok:
+        with get_connection(db_path) as conn:
+            for row in conn.execute(
+                """
+                SELECT deployment_status, COUNT(*) AS cnt
+                FROM applications GROUP BY deployment_status
+                """
+            ):
+                APPLICATIONS_GAUGE.labels(status=row["deployment_status"]).set(row["cnt"])
 
-        pending_row = conn.execute(
-            "SELECT COUNT(*) AS cnt FROM rollback_requests WHERE status = 'pending_approval'"
-        ).fetchone()
-        PENDING_ROLLBACKS_GAUGE.set(pending_row["cnt"] if pending_row else 0)
+            for row in conn.execute(
+                """
+                SELECT severity, COUNT(*) AS cnt FROM incidents
+                WHERE status != 'resolved'
+                GROUP BY severity
+                """
+            ):
+                OPEN_INCIDENTS_GAUGE.labels(severity=row["severity"]).set(row["cnt"])
+
+            pending_row = conn.execute(
+                "SELECT COUNT(*) AS cnt FROM rollback_requests WHERE status = 'pending_approval'"
+            ).fetchone()
+            PENDING_ROLLBACKS_GAUGE.set(pending_row["cnt"] if pending_row else 0)
 
     K8S_CONNECTED_GAUGE.set(1 if k8s_connected else 0)
 

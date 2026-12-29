@@ -1,0 +1,35 @@
+# Controlled Production Argo CD Application for OpsNexus.
+# Manual sync enforced and pruning disabled to prevent accidental production deletions.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: opsnexus-prod
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: opsnexus
+  source:
+    repoURL: https://github.com/SidlearnsGit/OpsNexus
+    targetRevision: master
+    path: helm/opsnexus
+    helm:
+      releaseName: opsnexus-prod
+      valueFiles:
+        - values.yaml
+        - values-prod.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: opsnexus-prod
+  syncPolicy:
+    # Intentionally NO automated sync for production; promote via reviewed Git PR + manual sync.
+    syncOptions:
+      - CreateNamespace=true
+      - Prune=false
+      - ApplyOutOfSyncOnly=true
+    retry:
+      limit: 2
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 1m

@@ -5,7 +5,7 @@ imagePullSecrets: []
 backend:
   image:
     repository: docker.io/vensid007/opsnexus-backend
-    tag: "latest"
+    tag: "0.1.0"
     pullPolicy: IfNotPresent
   service:
     port: 8000
@@ -18,14 +18,23 @@ backend:
       memory: 512Mi
   config:
     env: production
+    logLevel: INFO
     dbPath: /data/opsnexus.db
     corsOrigins: "http://localhost:8080,http://127.0.0.1:8080"
+    trustedProxies: "10.42.0.0/16,127.0.0.1"
     sessionTtlHours: "12"
     cookieSecure: "false"
+    csrfEnabled: "true"
+    hstsEnabled: "false"
+    requireSeparateRollbackApprover: "true"
     allowInitialSetup: "true"
     k8sMode: in_cluster
     k8sMaxLogLines: "200"
-  # Optional pre-created Secret holding OPSNEXUS_ADMIN_EMAIL / OPSNEXUS_ADMIN_PASSWORD
+    k8sStatusCacheTtlSeconds: "30"
+    githubRepo: "SidlearnsGit/OpsNexus"
+    githubRollbackWorkflow: "rollback.yml"
+  # Optional pre-created Secret holding OPSNEXUS_ADMIN_EMAIL / OPSNEXUS_ADMIN_PASSWORD /
+  # OPSNEXUS_METRICS_TOKEN / OPSNEXUS_GITHUB_TOKEN / OPSNEXUS_GITHUB_DISPATCH_TOKEN
   existingSecretName: "opsnexus-secrets"
   persistence:
     enabled: true
@@ -36,7 +45,7 @@ frontend:
   replicas: 1
   image:
     repository: docker.io/vensid007/opsnexus-frontend
-    tag: "latest"
+    tag: "0.1.0"
     pullPolicy: IfNotPresent
   service:
     type: ClusterIP
@@ -52,6 +61,19 @@ frontend:
 rbac:
   create: true
   serviceAccountName: opsnexus-readonly
+
+networkPolicy:
+  enabled: true
+  monitoringNamespace: monitoring
+  allowIngressController: true
+
+serviceMonitor:
+  enabled: false
+  interval: 30s
+  namespace: monitoring
+  bearerTokenSecret:
+    name: ""
+    key: token
 
 ingress:
   enabled: false

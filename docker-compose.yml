@@ -10,17 +10,31 @@ services:
     restart: unless-stopped
     environment:
       OPSNEXUS_ENV: ${OPSNEXUS_ENV:-production}
+      OPSNEXUS_LOG_LEVEL: ${OPSNEXUS_LOG_LEVEL:-INFO}
       OPSNEXUS_DB_PATH: /data/opsnexus.db
+      OPSNEXUS_BACKUP_DIR: /data/backups
+      OPSNEXUS_BACKUP_RETENTION_COUNT: ${OPSNEXUS_BACKUP_RETENTION_COUNT:-7}
       OPSNEXUS_CORS_ORIGINS: ${OPSNEXUS_CORS_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
+      OPSNEXUS_TRUSTED_PROXIES: ${OPSNEXUS_TRUSTED_PROXIES:-172.16.0.0/12,127.0.0.1}
       OPSNEXUS_SESSION_TTL_HOURS: ${OPSNEXUS_SESSION_TTL_HOURS:-12}
       OPSNEXUS_COOKIE_SECURE: ${OPSNEXUS_COOKIE_SECURE:-false}
+      OPSNEXUS_CSRF_ENABLED: ${OPSNEXUS_CSRF_ENABLED:-true}
+      OPSNEXUS_HSTS_ENABLED: ${OPSNEXUS_HSTS_ENABLED:-false}
+      OPSNEXUS_REQUIRE_SEPARATE_ROLLBACK_APPROVER: ${OPSNEXUS_REQUIRE_SEPARATE_ROLLBACK_APPROVER:-true}
       OPSNEXUS_ALLOW_INITIAL_SETUP: ${OPSNEXUS_ALLOW_INITIAL_SETUP:-true}
       OPSNEXUS_ADMIN_EMAIL: ${OPSNEXUS_ADMIN_EMAIL:-}
       OPSNEXUS_ADMIN_NAME: ${OPSNEXUS_ADMIN_NAME:-Admin}
       OPSNEXUS_ADMIN_PASSWORD: ${OPSNEXUS_ADMIN_PASSWORD:-}
+      OPSNEXUS_METRICS_TOKEN: ${OPSNEXUS_METRICS_TOKEN:-}
+      OPSNEXUS_METRICS_ALLOW_PUBLIC: ${OPSNEXUS_METRICS_ALLOW_PUBLIC:-false}
       OPSNEXUS_K8S_MODE: ${OPSNEXUS_K8S_MODE:-disabled}
       OPSNEXUS_K8S_NAMESPACE: ${OPSNEXUS_K8S_NAMESPACE:-opsnexus}
       OPSNEXUS_K8S_MAX_LOG_LINES: ${OPSNEXUS_K8S_MAX_LOG_LINES:-200}
+      OPSNEXUS_K8S_STATUS_CACHE_TTL_SECONDS: ${OPSNEXUS_K8S_STATUS_CACHE_TTL_SECONDS:-30}
+      OPSNEXUS_GITHUB_REPO: ${OPSNEXUS_GITHUB_REPO:-SidlearnsGit/OpsNexus}
+      OPSNEXUS_GITHUB_TOKEN: ${OPSNEXUS_GITHUB_TOKEN:-}
+      OPSNEXUS_GITHUB_DISPATCH_TOKEN: ${OPSNEXUS_GITHUB_DISPATCH_TOKEN:-}
+      OPSNEXUS_GITHUB_ROLLBACK_WORKFLOW: ${OPSNEXUS_GITHUB_ROLLBACK_WORKFLOW:-rollback.yml}
     volumes:
       - opsnexus_data:/data
     ports:
@@ -31,6 +45,8 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+    mem_limit: 512m
+    cpus: 0.75
     read_only: true
     tmpfs:
       - /tmp:uid=10001,gid=10001,mode=0755
@@ -51,6 +67,8 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:8080:8080"
+    mem_limit: 192m
+    cpus: 0.50
     read_only: true
     tmpfs:
       - /tmp:uid=101,gid=101,mode=0755
@@ -78,9 +96,43 @@ services:
       - prometheus_data:/prometheus
     ports:
       - "127.0.0.1:9090:9090"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/ready"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    mem_limit: 512m
+    cpus: 0.75
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       backend:
         condition: service_healthy
+
+  alertmanager:
+    profiles: ["monitoring"]
+    image: prom/alertmanager:v0.27.0
+    container_name: opsnexus-alertmanager
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/alertmanager/alertmanager.yml"
+      - "--storage.path=/alertmanager"
+    volumes:
+      - ./monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager_data:/alertmanager
+    ports:
+      - "127.0.0.1:9093:9093"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9093/-/ready"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    mem_limit: 128m
+    cpus: 0.25
+    security_opt:
+      - no-new-privileges:true
 
   grafana:
     profiles: ["monitoring"]
@@ -97,10 +149,21 @@ services:
       - grafana_data:/var/lib/grafana
     ports:
       - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    mem_limit: 384m
+    cpus: 0.50
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       - prometheus
 
 volumes:
   opsnexus_data:
   prometheus_data:
+  alertmanager_data:
   grafana_data:

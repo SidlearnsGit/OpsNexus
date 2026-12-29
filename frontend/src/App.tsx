@@ -2,11 +2,14 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { ApplicationsPage } from "./pages/ApplicationsPage";
+import { AuditPage } from "./pages/AuditPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { IncidentsPage } from "./pages/IncidentsPage";
 import { KubernetesPage } from "./pages/KubernetesPage";
 import { LoginPage } from "./pages/LoginPage";
+import { PipelinesPage } from "./pages/PipelinesPage";
 import { ReleasesPage } from "./pages/ReleasesPage";
+import { UsersPage } from "./pages/UsersPage";
 
 export default function App() {
   return (
@@ -17,8 +20,11 @@ export default function App() {
           <Route path="/" element={<DashboardPage />} />
           <Route path="/applications" element={<ApplicationsPage />} />
           <Route path="/releases" element={<ReleasesPage />} />
+          <Route path="/pipelines" element={<PipelinesPage />} />
           <Route path="/incidents" element={<IncidentsPage />} />
           <Route path="/kubernetes" element={<KubernetesPage />} />
+          <Route path="/audit" element={<AuditPage />} />
+          <Route path="/users" element={<UsersPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

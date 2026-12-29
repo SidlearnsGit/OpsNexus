@@ -3,7 +3,7 @@
 from fastapi.testclient import TestClient
 
 
-def test_health_and_metrics_endpoints(admin_client: TestClient) -> None:
+def test_health_and_metrics_endpoints(client: TestClient, admin_client: TestClient) -> None:
     live = admin_client.get("/health/live")
     assert live.status_code == 200
     assert live.json()["status"] == "alive"
@@ -12,12 +12,21 @@ def test_health_and_metrics_endpoints(admin_client: TestClient) -> None:
     assert ready.status_code == 200
     assert ready.json()["database"] == "ok"
 
+    # Unauthenticated scrape is rejected
+    with TestClient(client.app) as anon:
+        assert anon.get("/metrics").status_code == 401
+        tok_metrics = anon.get(
+            "/metrics", headers={"Authorization": "Bearer test-metrics-secret"}
+        )
+        assert tok_metrics.status_code == 200
+
     metrics = admin_client.get("/metrics")
     assert metrics.status_code == 200
     body = metrics.text
     assert "opsnexus_http_requests_total" in body
     assert "opsnexus_applications_total" in body
     assert "opsnexus_incidents_open" in body
+    assert "opsnexus_database_ready 1.0" in body
     assert "opsnexus_kubernetes_connected 0.0" in body
 
 

@@ -1,3 +1,6 @@
+# NOTE: helm/opsnexus/ is the canonical hardened Kubernetes deployment source.
+# This single-file manifest is provided for quick raw `kubectl apply` demos.
+# Pin immutable tags (e.g., sha-<7> or 0.1.0) rather than :latest in production.
 apiVersion: v1
 kind: Namespace
 metadata:

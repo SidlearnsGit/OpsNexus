@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": ["backend", "frontend", "rbac"],
+  "properties": {
+    "fullnameOverride": { "type": "string" },
+    "imagePullSecrets": { "type": "array" },
+    "backend": {
+      "type": "object",
+      "required": ["image", "service", "resources", "config", "persistence"],
+      "properties": {
+        "image": {
+          "type": "object",
+          "required": ["repository", "tag"],
+          "properties": {
+            "repository": { "type": "string", "minLength": 1 },
+            "tag": { "type": "string", "minLength": 1 },
+            "pullPolicy": { "enum": ["Always", "IfNotPresent", "Never"] }
+          }
+        },
+        "service": {
+          "type": "object",
+          "properties": {
+            "port": { "type": "integer", "minimum": 1, "maximum": 65535 }
+          }
+        },
+        "config": {
+          "type": "object",
+          "properties": {
+            "env": { "enum": ["development", "staging", "production"] },
+            "cookieSecure": { "enum": ["true", "false"] },
+            "csrfEnabled": { "enum": ["true", "false"] },
+            "hstsEnabled": { "enum": ["true", "false"] },
+            "requireSeparateRollbackApprover": { "enum": ["true", "false"] },
+            "allowInitialSetup": { "enum": ["true", "false"] },
+            "k8sMode": { "enum": ["auto", "disabled", "in_cluster", "kubeconfig"] }
+          }
+        },
+        "persistence": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "size": { "type": "string", "pattern": "^[0-9]+(Mi|Gi)$" }
+          }
+        }
+      }
+    },
+    "frontend": {
+      "type": "object",
+      "required": ["replicas", "image", "service", "resources"],
+      "properties": {
+        "replicas": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "image": {
+          "type": "object",
+          "required": ["repository", "tag"],
+          "properties": {
+            "repository": { "type": "string", "minLength": 1 },
+            "tag": { "type": "string", "minLength": 1 },
+            "pullPolicy": { "enum": ["Always", "IfNotPresent", "Never"] }
+          }
+        }
+      }
+    },
+    "rbac": {
+      "type": "object",
+      "required": ["create", "serviceAccountName"],
+      "properties": {
+        "create": { "type": "boolean" },
+        "serviceAccountName": { "type": "string", "minLength": 1 }
+      }
+    },
+    "networkPolicy": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "monitoringNamespace": { "type": "string" },
+        "allowIngressController": { "type": "boolean" }
+      }
+    },
+    "serviceMonitor": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "interval": { "type": "string" }
+      }
+    },
+    "ingress": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "className": { "type": "string" },
+        "host": { "type": "string" },
+        "tls": { "type": "array" }
+      }
+    }
+  }
+}

@@ -54,7 +54,7 @@ def dashboard_summary(
         ).fetchone()
         pending_rollbacks = pending_row["cnt"] if pending_row else 0
 
-    k8s_status = request.app.state.k8s.get_status()
+    k8s_status = request.app.state.k8s.get_status(use_cache=True)
 
     return DashboardSummary(
         applications_total=len(apps),
@@ -69,4 +69,5 @@ def dashboard_summary(
         applications=apps,
         kubernetes_connected=bool(k8s_status.get("connected")),
         kubernetes_mode=str(k8s_status.get("mode", "unknown")),
+        kubernetes_state=str(k8s_status.get("state", "disconnected")),
     )

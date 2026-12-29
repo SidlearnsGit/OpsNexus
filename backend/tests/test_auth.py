@@ -19,6 +19,7 @@ def test_initial_setup_login_and_logout(client: TestClient) -> None:
     )
     assert setup_resp.status_code == 201
     assert setup_resp.json()["user"]["role"] == "admin"
+    client.headers["X-CSRF-Token"] = setup_resp.json()["csrf_token"]
 
     # Second setup attempt must be rejected
     dup_resp = client.post(
@@ -39,6 +40,7 @@ def test_initial_setup_login_and_logout(client: TestClient) -> None:
     # Logout revokes session
     logout_resp = client.post("/api/v1/auth/logout")
     assert logout_resp.status_code == 204
+    client.headers.pop("X-CSRF-Token", None)
     assert client.get("/api/v1/auth/me").status_code == 401
 
     # Invalid password fails

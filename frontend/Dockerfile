@@ -1,15 +1,18 @@
 # Stage 1: Build static React + TypeScript bundle
+# Note: Pin base image digests (@sha256:...) before production releases using:
+#   docker buildx imagetools inspect node:22-alpine
 FROM node:22-alpine AS builder
 
 WORKDIR /app
-COPY package.json package-lock.json* ./
-RUN npm ci || npm install
+COPY package.json package-lock.json ./
+RUN npm ci
 COPY index.html tsconfig.json vite.config.ts eslint.config.js ./
 COPY public ./public
 COPY src ./src
 RUN npm run build
 
 # Stage 2: Unprivileged Nginx runtime (non-root UID 101, port 8080)
+# Refresh digest monthly alongside `apk upgrade --no-cache` security patching.
 FROM nginx/nginx-unprivileged:alpine AS runtime
 
 LABEL org.opencontainers.image.title="OpsNexus Frontend" \
