@@ -1,6 +1,6 @@
 backend:
   image:
-    tag: "0.1.0" # Automatically updated to sha-<7> by CI promote-gitops-dev job
+    tag: "sha-3347185" # Automatically updated to sha-<7> by CI promote-gitops-dev job
   config:
     env: development
     logLevel: INFO
@@ -15,7 +15,7 @@ backend:
 frontend:
   replicas: 1
   image:
-    tag: "0.1.0" # Automatically updated to sha-<7> by CI promote-gitops-dev job
+    tag: "sha-3347185" # Automatically updated to sha-<7> by CI promote-gitops-dev job
   resources:
     requests:
       cpu: 25m
