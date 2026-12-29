@@ -126,6 +126,7 @@ export function LoginPage() {
         </div>
       </div>
 
+      <div className="auth-credit">© 2026 Sridhar Nadhannagaru</div>
       <button
         type="button"
         className="auth-motion-toggle"

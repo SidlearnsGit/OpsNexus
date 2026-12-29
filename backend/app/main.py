@@ -36,6 +36,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         title="OpsNexus API",
         description="Build. Deploy. Monitor. Recover. — DevOps & Kubernetes Operations Platform",
         version=__version__,
+        contact={
+            "name": "Sridhar Nadhannagaru",
+            "url": "https://github.com/SidlearnsGit/OpsNexus",
+        },
+        license_info={
+            "name": "MIT",
+            "url": "https://github.com/SidlearnsGit/OpsNexus/blob/master/LICENSE",
+        },
         lifespan=lifespan,
     )
     app.state.settings = cfg

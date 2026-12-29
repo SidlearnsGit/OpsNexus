@@ -4,3 +4,9 @@ description: OpsNexus — Build. Deploy. Monitor. Recover. Helm chart for K3s/Ku
 type: application
 version: 0.1.0
 appVersion: "0.1.0"
+home: https://github.com/SidlearnsGit/OpsNexus
+sources:
+  - https://github.com/SidlearnsGit/OpsNexus
+maintainers:
+  - name: Sridhar Nadhannagaru
+    url: https://github.com/SidlearnsGit/OpsNexus

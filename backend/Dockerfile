@@ -11,6 +11,11 @@ RUN pip install --prefix=/install -r requirements.txt
 # Stage 2: minimal non-root runtime image
 FROM python:3.12-slim AS runtime
 
+LABEL org.opencontainers.image.title="OpsNexus Backend" \
+      org.opencontainers.image.authors="Sridhar Nadhannagaru" \
+      org.opencontainers.image.source="https://github.com/SidlearnsGit/OpsNexus" \
+      org.opencontainers.image.licenses="MIT"
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     OPSNEXUS_DB_PATH=/data/opsnexus.db \

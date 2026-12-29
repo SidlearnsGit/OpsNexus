@@ -2,6 +2,8 @@
 name = "opsnexus-backend"
 version = "0.1.0"
 description = "OpsNexus — Build. Deploy. Monitor. Recover. Backend API"
+authors = [{ name = "Sridhar Nadhannagaru" }]
+license = { text = "MIT" }
 requires-python = ">=3.11"
 
 [tool.pytest.ini_options]

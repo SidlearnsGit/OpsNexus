@@ -57,6 +57,7 @@ export function Layout() {
             <LogOut size={15} />
             <span>Sign out</span>
           </button>
+          <div className="sidebar-credit">© 2026 Sridhar Nadhannagaru</div>
         </div>
       </aside>
 

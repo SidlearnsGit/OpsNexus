@@ -1,6 +1,7 @@
 # OpsNexus — Complete Project Guide
 
 **Tagline:** *Build. Deploy. Monitor. Recover.*  
+**Author & Maintainer:** Sridhar Nadhannagaru ([SidlearnsGit](https://github.com/SidlearnsGit))  
 **Repository:** https://github.com/SidlearnsGit/OpsNexus  
 **Container Images (Docker Hub):** `docker.io/vensid007/opsnexus-backend` & `docker.io/vensid007/opsnexus-frontend`
 

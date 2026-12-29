@@ -2,6 +2,8 @@
   "name": "opsnexus-frontend",
   "private": true,
   "version": "0.1.0",
+  "author": "Sridhar Nadhannagaru",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",

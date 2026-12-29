@@ -239,6 +239,7 @@ Full details live in [docs/issues-and-resolutions.md](docs/issues-and-resolution
 - Production release transitions and rollbacks require explicit human confirmation.
 - Services bind to `127.0.0.1` / `ClusterIP` by default; do not expose Argo CD publicly.
 
-## License
+## License & Author
 
+Copyright © 2026 **Sridhar Nadhannagaru** ([SidlearnsGit](https://github.com/SidlearnsGit)).  
 Licensed under the [MIT License](LICENSE).

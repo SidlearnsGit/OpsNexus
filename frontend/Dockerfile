@@ -12,6 +12,11 @@ RUN npm run build
 # Stage 2: Unprivileged Nginx runtime (non-root UID 101, port 8080)
 FROM nginx/nginx-unprivileged:alpine AS runtime
 
+LABEL org.opencontainers.image.title="OpsNexus Frontend" \
+      org.opencontainers.image.authors="Sridhar Nadhannagaru" \
+      org.opencontainers.image.source="https://github.com/SidlearnsGit/OpsNexus" \
+      org.opencontainers.image.licenses="MIT"
+
 ENV BACKEND_HOST=backend:8000 \
     NGINX_ENVSUBST_FILTER=^BACKEND_HOST$
 
