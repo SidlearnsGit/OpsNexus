@@ -34,9 +34,15 @@ export function DashboardPage() {
           <h1 className="page-title">Operations Dashboard</h1>
           <p className="page-subtitle">Real-time view of applications, releases, incidents, and cluster status.</p>
         </div>
-        <button className="btn" type="button" onClick={() => void load()} disabled={loading}>
+        <button
+          className="btn btn-icon"
+          type="button"
+          onClick={() => void load()}
+          disabled={loading}
+          aria-label="Refresh"
+          title="Refresh"
+        >
           <RefreshCw size={15} />
-          <span>Refresh</span>
         </button>
       </div>
 

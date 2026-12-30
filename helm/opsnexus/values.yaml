@@ -33,6 +33,10 @@ backend:
     k8sStatusCacheTtlSeconds: "30"
     githubRepo: "SidlearnsGit/OpsNexus"
     githubRollbackWorkflow: "rollback.yml"
+    prometheusUrl: ""
+    alertmanagerUrl: ""
+    grafanaUrl: ""
+    grafanaDashboardUid: "opsnexus-overview"
   # Optional pre-created Secret holding OPSNEXUS_ADMIN_EMAIL / OPSNEXUS_ADMIN_PASSWORD /
   # OPSNEXUS_METRICS_TOKEN / OPSNEXUS_GITHUB_TOKEN / OPSNEXUS_GITHUB_DISPATCH_TOKEN
   existingSecretName: "opsnexus-secrets"
@@ -74,6 +78,12 @@ serviceMonitor:
   bearerTokenSecret:
     name: ""
     key: token
+
+backup:
+  # Optional WAL-safe online SQLite backup CronJob (recommended on single-node K3s).
+  enabled: false
+  schedule: "0 2 * * *"
+  retentionCount: 7
 
 ingress:
   enabled: false

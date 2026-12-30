@@ -181,6 +181,20 @@ class Settings:
             os.getenv("OPSNEXUS_GITHUB_TIMEOUT_SECONDS"), default=5.0, minimum=0.5, maximum=30.0
         )
     )
+    prometheus_url: str = field(
+        default_factory=lambda: os.getenv("OPSNEXUS_PROMETHEUS_URL", "").strip().rstrip("/")
+    )
+    alertmanager_url: str = field(
+        default_factory=lambda: os.getenv("OPSNEXUS_ALERTMANAGER_URL", "").strip().rstrip("/")
+    )
+    grafana_url: str = field(
+        default_factory=lambda: os.getenv("OPSNEXUS_GRAFANA_URL", "").strip().rstrip("/")
+    )
+    grafana_dashboard_uid: str = field(
+        default_factory=lambda: os.getenv("OPSNEXUS_GRAFANA_DASHBOARD_UID", "opsnexus-overview")
+        .strip()
+        or "opsnexus-overview"
+    )
 
 
 def load_settings() -> Settings:

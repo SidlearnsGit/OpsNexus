@@ -1,6 +1,8 @@
 const VARIANT_MAP: Record<string, string> = {
   healthy: "badge-ok",
   active: "badge-ok",
+  ok: "badge-ok",
+  connected: "badge-ok",
   success: "badge-ok",
   succeeded: "badge-ok",
   deployed: "badge-ok",
@@ -10,11 +12,13 @@ const VARIANT_MAP: Record<string, string> = {
   running: "badge-ok",
   low: "badge-neutral",
   unknown: "badge-neutral",
+  unconfigured: "badge-neutral",
   skipped: "badge-neutral",
   pending: "badge-warn",
   pending_approval: "badge-warn",
   degraded: "badge-warn",
   medium: "badge-warn",
+  warning: "badge-warn",
   investigating: "badge-warn",
   queued: "badge-warn",
   cancelled: "badge-warn",
@@ -28,6 +32,8 @@ const VARIANT_MAP: Record<string, string> = {
   rolled_back: "badge-info",
   high: "badge-err",
   critical: "badge-err",
+  firing: "badge-err",
+  unreachable: "badge-err",
   failed: "badge-err",
   failure: "badge-err",
   inactive: "badge-err",
@@ -39,8 +45,9 @@ const VARIANT_MAP: Record<string, string> = {
   rejected: "badge-err",
 };
 
-export function StatusBadge({ value }: { value: string }) {
-  const key = value.toLowerCase();
+export function StatusBadge({ value }: { value: string | null | undefined }) {
+  const safe = String(value ?? "unknown");
+  const key = safe.toLowerCase();
   const variant = VARIANT_MAP[key] ?? "badge-neutral";
-  return <span className={`badge ${variant}`}>{value.replace(/_/g, " ")}</span>;
+  return <span className={`badge ${variant}`}>{safe.replace(/_/g, " ")}</span>;
 }

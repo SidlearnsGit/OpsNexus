@@ -65,9 +65,15 @@ export function AuditPage() {
             Immutable record of authentication, release, rollback, and administrative actions.
           </p>
         </div>
-        <button className="btn" type="button" onClick={() => void load()} disabled={loading}>
+        <button
+          className="btn btn-icon"
+          type="button"
+          onClick={() => void load()}
+          disabled={loading}
+          aria-label="Refresh"
+          title="Refresh"
+        >
           <RefreshCw size={15} />
-          <span>Refresh</span>
         </button>
       </div>
 

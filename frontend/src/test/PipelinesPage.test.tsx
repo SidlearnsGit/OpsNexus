@@ -70,6 +70,7 @@ describe("PipelinesPage", () => {
 
     await waitFor(() => {
       expect(screen.getByText(/Live GitHub data/i)).toBeInTheDocument();
+      expect(screen.getByText("Date & Time")).toBeInTheDocument();
       expect(screen.getByText("1m 30s")).toBeInTheDocument();
       expect(screen.getByText("abcdef1")).toBeInTheDocument();
     });

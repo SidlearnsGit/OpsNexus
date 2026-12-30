@@ -1,0 +1,82 @@
+{{- if and .Values.backup.enabled .Values.backend.persistence.enabled -}}
+# Optional WAL-safe online SQLite backup CronJob.
+# Note: SQLite uses a ReadWriteOnce (RWO) PVC; this works cleanly on single-node K3s.
+# On multi-node clusters, keep the CronJob pinned to the backend node or use a shared backup volume.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "opsnexus.fullname" . }}-sqlite-backup
+  labels:
+    {{- include "opsnexus.labels" . | nindent 4 }}
+    app.kubernetes.io/component: backup
+spec:
+  schedule: {{ .Values.backup.schedule | default "0 2 * * *" | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: opsnexus-backup
+            app.kubernetes.io/instance: {{ .Release.Name }}
+        spec:
+          restartPolicy: OnFailure
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: sqlite-backup
+              image: "{{ .Values.backend.image.repository }}:{{ .Values.backend.image.tag }}"
+              imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
+              command:
+                - python
+                - -c
+                - |
+                  import json, os
+                  from app.db import backup_sqlite_db
+                  res = backup_sqlite_db(
+                      os.environ.get("OPSNEXUS_DB_PATH", "/data/opsnexus.db"),
+                      os.environ.get("OPSNEXUS_BACKUP_DIR", "/data/backups"),
+                      retention_count=int(os.environ.get("OPSNEXUS_BACKUP_RETENTION_COUNT", "7")),
+                  )
+                  print(json.dumps(res))
+              env:
+                - name: OPSNEXUS_DB_PATH
+                  value: {{ .Values.backend.config.dbPath | quote }}
+                - name: OPSNEXUS_BACKUP_DIR
+                  value: "/data/backups"
+                - name: OPSNEXUS_BACKUP_RETENTION_COUNT
+                  value: {{ .Values.backup.retentionCount | default 7 | quote }}
+              volumeMounts:
+                - name: data
+                  mountPath: /data
+                - name: tmp
+                  mountPath: /tmp
+              resources:
+                requests:
+                  cpu: 25m
+                  memory: 64Mi
+                limits:
+                  cpu: 200m
+                  memory: 192Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: {{ include "opsnexus.fullname" . }}-data
+            - name: tmp
+              emptyDir:
+                sizeLimit: 32Mi
+{{- end -}}

@@ -1,0 +1,11 @@
+# Optional Docker Compose override enabling Bearer-token authenticated Prometheus scraping.
+# Usage:
+#   ./scripts/setup-monitoring-token.sh
+#   docker compose -f docker-compose.yml -f docker-compose.monitoring-auth.yml --profile monitoring up -d
+services:
+  prometheus:
+    volumes:
+      - ./monitoring/prometheus/prometheus-auth.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
+      - ./secrets/metrics_token:/etc/prometheus/secrets/metrics_token:ro
+      - prometheus_data:/prometheus

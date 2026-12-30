@@ -217,3 +217,85 @@ export interface PipelinesResponse {
   message: string;
   items: PipelineRun[];
 }
+
+export interface LatencyBucket {
+  label: string;
+  count: number;
+  cumulative: number;
+}
+
+export interface EndpointMetric {
+  method: string;
+  path: string;
+  count: number;
+  errors_5xx: number;
+}
+
+export interface BuiltinAlertRule {
+  name: string;
+  severity: string;
+  status: "firing" | "ok";
+  value: string;
+  threshold: string;
+  description: string;
+  runbook: string;
+}
+
+export interface ExternalAlertItem {
+  name: string;
+  severity: string;
+  state: string;
+  summary: string;
+  active_at?: string;
+  starts_at?: string;
+}
+
+export interface ObservabilitySummary {
+  source: "builtin_registry";
+  metrics: {
+    requests_total: number;
+    errors_5xx_total: number;
+    error_rate_pct: number;
+    latency_p50_ms: number;
+    latency_p95_ms: number;
+    latency_p99_ms: number;
+    latency_buckets: LatencyBucket[];
+    top_endpoints: EndpointMetric[];
+    applications_by_status: Record<string, number>;
+    open_incidents_by_severity: Record<string, number>;
+    pending_rollbacks: number;
+    database_ready: boolean;
+    database_schema_version: number;
+    kubernetes_connected: boolean;
+    process_memory_mb: number | null;
+    process_cpu_seconds: number | null;
+  };
+  alerts: {
+    source: "builtin_evaluator";
+    firing_count: number;
+    rules: BuiltinAlertRule[];
+  };
+  integrations: {
+    prometheus: {
+      configured: boolean;
+      status: "connected" | "unreachable" | "unconfigured";
+      url: string;
+      message: string;
+      alerts: ExternalAlertItem[];
+    };
+    alertmanager: {
+      configured: boolean;
+      status: "connected" | "unreachable" | "unconfigured";
+      url: string;
+      message: string;
+      alerts: ExternalAlertItem[];
+    };
+    grafana: {
+      configured: boolean;
+      status: "connected" | "unreachable" | "unconfigured";
+      url: string;
+      dashboard_url: string;
+      message: string;
+    };
+  };
+}

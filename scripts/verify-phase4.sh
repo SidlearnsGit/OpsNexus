@@ -64,7 +64,11 @@ curl -fsS http://127.0.0.1:18000/health/live | grep -q '"alive"'
 curl -fsS http://127.0.0.1:18000/health/ready | grep -q '"ok"'
 curl -fsS http://127.0.0.1:18080/nginx-health | grep -q 'ok'
 curl -fsS http://127.0.0.1:18080/api/v1/auth/status | grep -q 'authenticated'
-curl -fsS http://127.0.0.1:18080/metrics | grep -q 'opsnexus_http_requests_total'
+FE_METRICS_CODE=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/metrics)
+test "${FE_METRICS_CODE}" = "403"
+BE_METRICS_CODE=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18000/metrics)
+test "${BE_METRICS_CODE}" = "401"
+echo "    Public /metrics blocked (${FE_METRICS_CODE}); unauthenticated backend /metrics rejected (${BE_METRICS_CODE})."
 
 echo "==> Phase 4 K3s + Helm verification PASSED!"
 echo "    Access UI privately with:"
