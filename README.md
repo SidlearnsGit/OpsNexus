@@ -6,7 +6,9 @@ A portfolio-ready, cloud-native DevOps & Kubernetes Operations platform built st
 
 > **New here? Start with the [Complete Project Guide (`docs/PROJECT_GUIDE.md`)](docs/PROJECT_GUIDE.md)** — plain-English overview, scope, use cases, architecture, step-by-step run/stop guides for every OS, key learnings, real issues resolved, and 22 expected interview Q&As.
 
-> **OpsNexus v2 Hardened Upgrade (`enhancement/opsnexus-v2`):**
+> **OpsNexus v3 Verification (`enhancement/opsnexus-v3`):** [Final Verification Report (`8.9/10` honest score)](docs/FINAL_VERIFICATION_REPORT.md) · [VM Harness (`scripts/verify-v3-vm.sh`)](scripts/verify-v3-vm.sh)
+>
+> **OpsNexus v2 Hardened Upgrade (merged into `master` as `3347185`, GitOps promoted as `724d20b`):**
 > [Architecture](docs/ARCHITECTURE.md) · [Installation](docs/INSTALLATION.md) · [Security](docs/SECURITY.md) · [Backup & Restore](docs/BACKUP_RESTORE.md) · [CI/CD Pipeline](docs/CI_CD_PIPELINE.md) · [GitOps & Rollback](docs/GITOPS_WORKFLOW.md) · [Kubernetes & Helm](docs/KUBERNETES_DEPLOYMENT.md) · [Monitoring & Alerts](docs/MONITORING.md) · [Troubleshooting (10 Scenarios)](docs/TROUBLESHOOTING.md) · [Interview Demo](docs/INTERVIEW_DEMO.md) · [Known Limitations](docs/KNOWN_LIMITATIONS.md) · [Upgrade Report](docs/UPGRADE_REPORT.md) · [Final Audit (`8.5/10` honest score)](docs/FINAL_AUDIT.md)
 
 ## Architecture

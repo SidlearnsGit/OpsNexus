@@ -16,6 +16,17 @@ function formatDuration(seconds: number | null): string {
   return `${mins}m ${rem}s`;
 }
 
+function formatRunTimestamp(iso: string): string {
+  if (!iso) {
+    return "-";
+  }
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return iso;
+  }
+  return date.toLocaleString();
+}
+
 export function PipelinesPage() {
   const [data, setData] = useState<PipelinesResponse | null>(null);
   const [branch, setBranch] = useState("");
@@ -64,9 +75,15 @@ export function PipelinesPage() {
             aria-label="Filter workflow runs by branch"
             style={{ width: "170px" }}
           />
-          <button className="btn" type="button" onClick={() => void load()} disabled={loading}>
+          <button
+            className="btn btn-icon"
+            type="button"
+            onClick={() => void load()}
+            disabled={loading}
+            aria-label="Refresh"
+            title="Refresh"
+          >
             <RefreshCw size={15} />
-            <span>Refresh</span>
           </button>
         </div>
       </div>
@@ -106,6 +123,7 @@ export function PipelinesPage() {
                     <th>Commit</th>
                     <th>Event</th>
                     <th>Status</th>
+                    <th>Date &amp; Time</th>
                     <th>Duration</th>
                     <th>Run Link</th>
                   </tr>
@@ -120,6 +138,7 @@ export function PipelinesPage() {
                       <td>
                         <StatusBadge value={run.conclusion || run.status} />
                       </td>
+                      <td className="mono">{formatRunTimestamp(run.created_at)}</td>
                       <td className="mono">{formatDuration(run.duration_seconds)}</td>
                       <td>
                         <a

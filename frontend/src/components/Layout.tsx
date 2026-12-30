@@ -1,4 +1,5 @@
 import {
+  Activity,
   AlertTriangle,
   Boxes,
   ClipboardList,
@@ -12,6 +13,7 @@ import {
 import { NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { OpsNexusLogo } from "./OpsNexusLogo";
+import { ProfileMenu } from "./ProfileMenu";
 
 export function Layout() {
   const { user, logout, canWrite } = useAuth();
@@ -21,6 +23,7 @@ export function Layout() {
     { to: "/applications", label: "Applications", icon: Boxes },
     { to: "/releases", label: "Releases", icon: GitBranch },
     { to: "/pipelines", label: "Pipelines", icon: Workflow },
+    { to: "/observability", label: "Observability", icon: Activity },
     { to: "/incidents", label: "Incidents", icon: AlertTriangle },
     { to: "/kubernetes", label: "Kubernetes", icon: Server },
     ...(canWrite ? [{ to: "/audit", label: "Audit Log", icon: ClipboardList }] : []),
@@ -68,6 +71,9 @@ export function Layout() {
       </aside>
 
       <main className="main-area">
+        <div className="topbar-profile">
+          <ProfileMenu />
+        </div>
         <Outlet />
       </main>
     </div>

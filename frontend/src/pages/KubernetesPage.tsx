@@ -102,9 +102,14 @@ export function KubernetesPage() {
             aria-label="Kubernetes namespace"
             style={{ width: "160px" }}
           />
-          <button className="btn" type="button" onClick={() => void refreshAll()}>
+          <button
+            className="btn btn-icon"
+            type="button"
+            onClick={() => void refreshAll()}
+            aria-label="Refresh"
+            title="Refresh"
+          >
             <RefreshCw size={15} />
-            <span>Refresh</span>
           </button>
         </div>
       </div>

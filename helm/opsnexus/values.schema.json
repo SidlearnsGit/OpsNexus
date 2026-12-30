@@ -84,6 +84,14 @@
         "interval": { "type": "string" }
       }
     },
+    "backup": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "schedule": { "type": "string", "minLength": 9 },
+        "retentionCount": { "type": "integer", "minimum": 1, "maximum": 90 }
+      }
+    },
     "ingress": {
       "type": "object",
       "properties": {

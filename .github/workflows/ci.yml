@@ -19,10 +19,9 @@ env:
   REGISTRY: docker.io
   DOCKERHUB_OWNER: vensid007
 
-# Security note:
-# Pin all `uses:` actions to verified 40-char commit SHAs before production use
-# (e.g., via Dependabot or `pin-github-action`). Tags are retained here because
-# offline editing cannot verify upstream commit SHAs.
+# Supply-chain hardening (OpsNexus v3):
+# All `uses:` references are pinned to verified 40-char commit SHAs resolved via
+# `git ls-remote` on 2026-12-30 (including peeled commits for annotated tags).
 
 jobs:
   backend-ci:
@@ -33,10 +32,10 @@ jobs:
         working-directory: backend
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
           cache: pip
@@ -65,10 +64,10 @@ jobs:
         working-directory: frontend
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
           cache: npm
@@ -94,16 +93,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Lint Dockerfiles with Hadolint
-        uses: hadolint/hadolint-action@v3.1.0
+        uses: hadolint/hadolint-action@54c9adbab1582c2ef04b2016b760714a4bfde3cf # v3.1.0
         with:
           dockerfile: backend/Dockerfile
           failure-threshold: warning
 
       - name: Lint frontend Dockerfile with Hadolint
-        uses: hadolint/hadolint-action@v3.1.0
+        uses: hadolint/hadolint-action@54c9adbab1582c2ef04b2016b760714a4bfde3cf # v3.1.0
         with:
           dockerfile: frontend/Dockerfile
           failure-threshold: warning
@@ -112,7 +111,7 @@ jobs:
         run: shellcheck -S warning scripts/*.sh
 
       - name: Set up Helm
-        uses: azure/setup-helm@v4
+        uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4
 
       - name: Lint Helm chart (schema validated)
         run: helm lint helm/opsnexus
@@ -124,6 +123,7 @@ jobs:
           import json, pathlib, yaml
           for f in [
               'docker-compose.yml',
+              'docker-compose.monitoring-auth.yml',
               '.github/workflows/ci.yml',
               '.github/workflows/rollback.yml',
               'k8s/all-in-one.yaml',
@@ -132,6 +132,7 @@ jobs:
               'argocd/application-prod.yaml',
               'argocd/appproject.yaml',
               'monitoring/prometheus/prometheus.yml',
+              'monitoring/prometheus/prometheus-auth.yml',
               'monitoring/prometheus/alert_rules.yml',
               'monitoring/alertmanager/alertmanager.yml',
               'monitoring/k3s/kube-prometheus-values.yaml',
@@ -166,10 +167,10 @@ jobs:
             image_suffix: frontend
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
       - name: Prepare immutable image tag
         id: meta_image
@@ -183,7 +184,7 @@ jobs:
           echo "immutable_tag=sha-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
 
       - name: Build single immutable artifact (saved for scan + push)
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: ${{ matrix.context }}
           load: true
@@ -193,7 +194,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ matrix.component }}
 
       - name: Scan exact built image with Trivy (HIGH/CRITICAL)
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ steps.meta_image.outputs.image }}:${{ steps.meta_image.outputs.immutable_tag }}
           format: table
@@ -203,7 +204,7 @@ jobs:
           severity: CRITICAL,HIGH
 
       - name: Generate CycloneDX SBOM (Syft)
-        uses: anchore/sbom-action@v0
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0
         with:
           image: ${{ steps.meta_image.outputs.image }}:${{ steps.meta_image.outputs.immutable_tag }}
           format: cyclonedx-json
@@ -212,7 +213,7 @@ jobs:
 
       - name: Log in to Docker Hub
         if: github.event_name == 'push' && github.event_name != 'pull_request'
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -242,7 +243,7 @@ jobs:
       contents: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.ref_name }}
 

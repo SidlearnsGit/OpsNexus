@@ -22,3 +22,7 @@ data:
   OPSNEXUS_K8S_STATUS_CACHE_TTL_SECONDS: {{ .Values.backend.config.k8sStatusCacheTtlSeconds | default "30" | quote }}
   OPSNEXUS_GITHUB_REPO: {{ .Values.backend.config.githubRepo | default "SidlearnsGit/OpsNexus" | quote }}
   OPSNEXUS_GITHUB_ROLLBACK_WORKFLOW: {{ .Values.backend.config.githubRollbackWorkflow | default "rollback.yml" | quote }}
+  OPSNEXUS_PROMETHEUS_URL: {{ .Values.backend.config.prometheusUrl | default "" | quote }}
+  OPSNEXUS_ALERTMANAGER_URL: {{ .Values.backend.config.alertmanagerUrl | default "" | quote }}
+  OPSNEXUS_GRAFANA_URL: {{ .Values.backend.config.grafanaUrl | default "" | quote }}
+  OPSNEXUS_GRAFANA_DASHBOARD_UID: {{ .Values.backend.config.grafanaDashboardUid | default "opsnexus-overview" | quote }}

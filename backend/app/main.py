@@ -36,6 +36,7 @@ from app.routers import (
     dashboard,
     incidents,
     kubernetes,
+    observability,
     pipelines,
     releases,
 )
@@ -59,6 +60,24 @@ CSP_POLICY = (
     "base-uri 'self'; "
     "form-action 'self'"
 )
+
+# Swagger UI (/docs) and ReDoc (/redoc) load official assets from jsDelivr CDN.
+DOCS_CSP_POLICY = (
+    "default-src 'self'; "
+    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+    "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+    "img-src 'self' data: https://fastapi.tiangolo.com https://cdn.jsdelivr.net; "
+    "font-src 'self' data: https://cdn.jsdelivr.net; "
+    "connect-src 'self'; "
+    "frame-ancestors 'none'; "
+    "base-uri 'self'"
+)
+
+
+def _build_csp(base_csp: str, grafana_url: str) -> str:
+    if grafana_url:
+        return f"{base_csp}; frame-src 'self' {grafana_url}"
+    return base_csp
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -165,7 +184,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response.headers.setdefault(
             "Permissions-Policy", "geolocation=(), microphone=(), camera=()"
         )
-        response.headers.setdefault("Content-Security-Policy", CSP_POLICY)
+        is_docs = request.url.path in {"/docs", "/docs/oauth2-redirect", "/redoc"}
+        csp = DOCS_CSP_POLICY if is_docs else _build_csp(CSP_POLICY, cfg.grafana_url)
+        response.headers.setdefault("Content-Security-Policy", csp)
         if cfg.hsts_enabled:
             response.headers.setdefault(
                 "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
@@ -214,6 +235,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(kubernetes.router)
     app.include_router(audit.router)
     app.include_router(pipelines.router)
+    app.include_router(observability.router)
 
     return app
 
